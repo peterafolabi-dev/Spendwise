@@ -85,7 +85,8 @@
 <div id="toast" role="status" hidden></div>
 {% for message in messages %}<span hidden data-toast-message>{{ message }}</span>{% endfor %}
 {% block scripts %}<script src="{% static 'js/pile.js' %}"></script>
-<script src="{% static 'js/app.js' %}"></script>{% endblock %}
+<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/typing.js' %}"></script>{% endblock %}
 {% block extra_js %}{% endblock %}
 </body>
 </html>

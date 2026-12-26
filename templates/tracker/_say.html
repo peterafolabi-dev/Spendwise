@@ -1,6 +1,6 @@
 <form class="talk" data-say>{% csrf_token %}
   <label for="say-{{ box }}">{{ label|default:"Type it the way you say it" }}</label>
-  <textarea id="say-{{ box }}" rows="2" maxlength="500" placeholder="2k shawarma, 500 okada yesterday"></textarea>
+  <textarea id="say-{{ box }}" rows="2" maxlength="500" placeholder="2k shawarma, 500 okada yesterday" data-hint="2k shawarma, 500 okada yesterday|got 50k from client|1,500 data and 3k fuel on Friday|suya 2,500, coke 400|allowance 100k"></textarea>
   <ul class="heard" aria-live="polite"></ul>
   <p class="hint">Money you received works too: “got 50k from client”.</p>
   <div class="acts" style="margin-top:.8rem"><button class="btn fill" disabled>Save</button></div>

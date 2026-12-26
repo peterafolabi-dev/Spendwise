@@ -20,7 +20,7 @@
   <section class="stage" aria-label="Sapa calculator">
     <canvas id="pile" aria-hidden="true"></canvas>
     <div class="say">
-      <h1>When will sapa catch you?<small>Sapa: what Nigerians call being completely broke.</small></h1>
+      <h1><span data-type="When will sapa catch you?">When will sapa catch you?</span><small>Sapa: what Nigerians call being completely broke.</small></h1>
       <strong class="date"><span id="d1">Type your</span><span id="d2">money</span></strong>
       <p class="why" id="why"></p>
       <p class="sr" id="live" aria-live="polite"></p>
@@ -59,6 +59,7 @@
   </section>
 </main>
 <footer class="foot"><p>This calculator runs in your browser and sends nothing to us. When you create an account, your records are stored on our server under that account. SpendWise never asks for your BVN or bank login.</p></footer>
+<script src="{% static 'js/typing.js' %}"></script>
 <script src="{% static 'js/sapa-math.js' %}"></script>
 <script src="{% static 'js/pile.js' %}"></script>
 <script src="{% static 'js/sapa.js' %}"></script>

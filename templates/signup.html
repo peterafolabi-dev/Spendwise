@@ -3,7 +3,7 @@
 {% block title %}Create an account | SpendWise{% endblock %}
 {% block page %}
 <main class="door">
-  <div class="art"><header class="bar"><a class="brand" href="/">SpendWise</a></header><h1 class="big">See it coming</h1><canvas data-rain aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+  <div class="art"><header class="bar"><a class="brand" href="/">SpendWise</a></header><h1 class="big" data-type="See it coming|Beat sapa|Know the date">See it coming</h1><canvas data-rain aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
   <div class="key-in"><div class="form" data-signup>
     {% if form.errors %}<div class="box wrong" role="alert">{% for field in form %}{% for e in field.errors %}<p style="margin:0">{{ e }}</p>{% endfor %}{% endfor %}{% for e in form.non_field_errors %}<p style="margin:0">{{ e }}</p>{% endfor %}</div>{% endif %}
     <form method="post" action="{% url 'signup' %}">{% csrf_token %}

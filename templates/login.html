@@ -3,7 +3,7 @@
 {% block title %}Sign in | SpendWise{% endblock %}
 {% block page %}
 <main class="door">
-  <div class="art"><header class="bar"><a class="brand" href="/">SpendWise</a></header><h1 class="big">Is sapa close?</h1><canvas data-rain aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+  <div class="art"><header class="bar"><a class="brand" href="/">SpendWise</a></header><h1 class="big" data-type="Is sapa close?|Where did it go?|Can you buy it?|Who ate it?">Is sapa close?</h1><canvas data-rain aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
   <div class="key-in"><div class="form">
     {% if form.errors %}<div class="box wrong" role="alert">That username and password do not match. Check both and try again.</div>{% endif %}
     <form method="post" action="{% url 'login' %}">{% csrf_token %}
