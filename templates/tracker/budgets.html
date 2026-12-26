@@ -1,72 +1,22 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Budgets — SpendWise{% endblock %}
-
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-in-up">
-    {% include 'tracker/_budget_alerts.html' with alert_return='budget_list' %}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Budgets</h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Set monthly spending limits per category and stay on track.</p>
-        </div>
-        <a href="{% url 'budget_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            Set Budget
-        </a>
-    </div>
-
-    {% if object_list %}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 stagger-container">
-        {% for budget in object_list %}
-        <div class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-stagger-item">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-3">
-                    <span class="text-2xl">{{ budget.category.icon }}</span>
-                    <div>
-                        <h3 class="font-semibold text-slate-900 dark:text-white text-sm">{{ budget.category.name }}</h3>
-                        <p class="text-xs text-slate-400">Monthly limit</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1">
-                    <a href="{% url 'budget_update' budget.pk %}" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors" aria-label="Edit budget">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                    </a>
-                    <a href="{% url 'budget_delete' budget.pk %}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors" aria-label="Delete budget">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </a>
-                </div>
-            </div>
-            <div class="flex justify-between text-sm mb-2">
-                <span class="font-medium text-slate-700 dark:text-slate-300">₦{{ budget.spent|floatformat:2 }} spent</span>
-                <span class="text-slate-400">of ₦{{ budget.limit|floatformat:2 }}</span>
-            </div>
-            <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div class="{% if budget.is_over_limit %}bg-rose-500{% elif budget.is_near_limit %}bg-amber-500{% else %}bg-emerald-500{% endif %} h-full rounded-full transition-all duration-700" style="width: {{ budget.usage_percent }}%"></div>
-            </div>
-            {% if budget.is_over_limit %}
-            <p class="text-xs text-rose-500 dark:text-rose-400 mt-2 font-semibold" role="status">Budget exceeded by ₦{{ budget.overage|floatformat:2 }} this month.</p>
-            {% elif budget.is_near_limit %}
-            <p class="text-xs text-amber-600 dark:text-amber-400 mt-2 font-semibold" role="status">You’ve used at least 80% of this monthly budget.</p>
-            {% else %}
-            <p class="text-xs text-slate-400 mt-2">{{ budget.usage_percent }}% of your monthly {{ budget.category.name }} budget used.</p>
-            {% endif %}
-        </div>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="flex flex-col items-center justify-center py-24 text-center animate-fade-in-up">
-        <div class="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center mb-4 animate-float">
-            <svg class="w-8 h-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-        </div>
-        <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">No budgets yet</h3>
-        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs mb-6">Create a monthly limit for a spending category so you never overspend again.</p>
-        <a href="{% url 'budget_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            Set your first budget
-        </a>
-    </div>
-    {% endif %}
+{% load money %}
+{% block title %}Budgets | SpendWise{% endblock %}
+{% block hero %}
+<div class="in">
+  <h1 class="big">{% if not object_list %}Decide before you spend{% elif finished|length == object_list|length %}Every budget is finished{% elif next_to_finish %}{{ next_to_finish.category.name }} finishes on {{ next_to_finish.finish|date:"j M" }}{% else %}{{ left_total|round_naira }} left this month{% endif %}</h1>
+  <p class="sub">{% if not object_list %}Give one category a limit. It drains as you spend, and you can see it coming.{% elif next_to_finish %}Keep it to {{ next_to_finish.safe_daily|round_naira }} a day and it will reach month end.{% elif finished %}{{ finished|length }} of {{ object_list|length }} finished. They fill up again on the 1st.{% else %}Each tank drains as you spend and fills up again on the 1st.{% endif %}</p>
+  <div class="acts"><a class="btn fill" href="{% url 'budget_create' %}">Set a budget</a></div>
 </div>
+{% endblock %}
+{% block content %}
+<section class="sec">
+  {% include 'tracker/_budget_alerts.html' with alert_return='budget_list' %}
+  <ul class="tanks">{% for b in object_list %}<li class="tank{% if not b.left %} dry{% endif %}" style="--level:{{ b.left_percent }}">
+    <h3>{{ b.category.name }}</h3><p>{{ b.spent|round_naira }} of {{ b.limit|round_naira }} spent</p>
+    <p class="left">{% if b.left %}{{ b.left|round_naira }}{% else %}Finished{% endif %}</p>
+    <p>{% if b.is_over_limit %}Budget exceeded by {{ b.overage|kobo }}{% elif not b.left %}Used up exactly{% elif b.finish %}Gone by {{ b.finish|date:"j F" }} at this pace{% else %}left, enough for {{ b.safe_daily|round_naira }} a day{% endif %}</p>
+    <div class="acts"><a class="link" href="{% url 'budget_update' b.pk %}">Change</a><a class="link" href="{% url 'budget_delete' b.pk %}">Delete</a></div>
+  </li>{% endfor %}</ul>
+  {% if not object_list %}<p class="none">Food is a good first one. SpendWise will show what you spent on it in the last 30 days, so you can choose a fair number.</p>{% endif %}
+</section>
 {% endblock %}

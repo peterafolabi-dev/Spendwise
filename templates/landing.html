@@ -55,11 +55,12 @@
       <div><dt>Split the bill</dt><dd>Share a dinner or rent between friends and send the breakdown to WhatsApp.</dd></div>
       <div><dt>Sign in with your fingerprint</dt><dd>Use a passkey instead of a password on phones and laptops that support it.</dd></div>
     </dl>
-    <div class="cta"><a class="solid" href="{% url 'signup' %}">Create a free account</a><a href="{% url 'login' %}">Log in</a></div>
+    <div class="cta"><a class="solid" href="{% url 'signup' %}">Create a free account</a><form method="post" action="{% url 'try_demo' %}">{% csrf_token %}<button>Try the demo</button></form><a href="{% url 'login' %}">Log in</a></div>
   </section>
 </main>
 <footer class="foot"><p>This calculator runs in your browser and sends nothing to us. When you create an account, your records are stored on our server under that account. SpendWise never asks for your BVN or bank login.</p></footer>
 <script src="{% static 'js/sapa-math.js' %}"></script>
+<script src="{% static 'js/pile.js' %}"></script>
 <script src="{% static 'js/sapa.js' %}"></script>
 </body>
 </html>

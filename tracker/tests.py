@@ -157,15 +157,15 @@ class TrackerTests(TestCase):
         self.assertNotContains(response, 'Acc2')
         
     def test_decimal_math_correctness(self):
-        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('10.50'), type='INCOME', date=timezone.now().date())
-        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('5.25'), type='EXPENSE', date=timezone.now().date())
+        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('10.50'), type='INCOME', date=timezone.localdate())
+        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('5.25'), type='EXPENSE', date=timezone.localdate())
         
         self.assertEqual(self.acc1.current_balance(), Decimal('105.25'))
         
     def test_budget_limit_detection(self):
         budget = Budget.objects.create(user=self.user1, category=self.cat1, limit=Decimal('50.00'))
         self.assertEqual(budget.limit, Decimal('50.00'))
-        Transaction.objects.create(user=self.user1, account=self.acc1, category=self.cat1, amount=Decimal('60.00'), type='EXPENSE', date=timezone.now().date())
+        Transaction.objects.create(user=self.user1, account=self.acc1, category=self.cat1, amount=Decimal('60.00'), type='EXPENSE', date=timezone.localdate())
         total_spent = Transaction.objects.filter(category=self.cat1).aggregate(t=Sum('amount'))['t']
         self.assertTrue(total_spent > budget.limit)
 
@@ -173,14 +173,14 @@ class TrackerTests(TestCase):
         # No actual generation logic was specified in views, so we'll test the model.
         rt = RecurringTransaction.objects.create(
             user=self.user1, account=self.acc1, amount=Decimal('10.00'), type='EXPENSE',
-            category=self.cat1, frequency='MONTHLY', next_due_date=timezone.now().date()
+            category=self.cat1, frequency='MONTHLY', next_due_date=timezone.localdate()
         )
         self.assertEqual(rt.amount, Decimal('10.00'))
 
     def test_csv_export_escaping(self):
         Transaction.objects.create(
             user=self.user1, account=self.acc1, amount=Decimal('10.00'), type='EXPENSE',
-            category=self.cat1, date=timezone.now().date(), note='=CMD()'
+            category=self.cat1, date=timezone.localdate(), note='=CMD()'
         )
         response = self.client1.get(reverse('export_csv'))
         self.assertEqual(response.status_code, 200)
@@ -224,7 +224,7 @@ class TrackerTests(TestCase):
         self.assertContains(response, 'Imported 1 transaction.')
 
     def test_category_deletion_fallback(self):
-        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('10.00'), type='EXPENSE', category=self.cat1, date=timezone.now().date())
+        Transaction.objects.create(user=self.user1, account=self.acc1, amount=Decimal('10.00'), type='EXPENSE', category=self.cat1, date=timezone.localdate())
         response = self.client1.post(reverse('category_delete', args=[self.cat1.id]))
         self.assertEqual(response.status_code, 302)
         
@@ -238,18 +238,18 @@ class TrackerTests(TestCase):
         Transaction.objects.create(
             user=self.user1, account=self.acc1, category=self.cat1,
             amount=Decimal('25.00'), type='EXPENSE',
-            date=timezone.now().date(), note='Market groceries',
+            date=timezone.localdate(), note='Market groceries',
         )
         Transaction.objects.create(
             user=self.user1, account=self.acc1,
             amount=Decimal('90.00'), type='INCOME',
-            date=timezone.now().date(), note='Payday',
+            date=timezone.localdate(), note='Payday',
         )
 
         response = self.client1.get(reverse('transaction_list'), {
             'q': 'Market', 'type': 'EXPENSE', 'account': self.acc1.pk,
-            'date_from': timezone.now().date().isoformat(),
-            'date_to': timezone.now().date().isoformat(),
+            'date_from': timezone.localdate().isoformat(),
+            'date_to': timezone.localdate().isoformat(),
         })
 
         self.assertEqual(response.status_code, 200)
@@ -259,13 +259,13 @@ class TrackerTests(TestCase):
         budget = Budget.objects.create(user=self.user1, category=self.cat1, limit=Decimal('50.00'))
         Transaction.objects.create(
             user=self.user1, account=self.acc1, category=self.cat1,
-            amount=Decimal('60.00'), type='EXPENSE', date=timezone.now().date(),
+            amount=Decimal('60.00'), type='EXPENSE', date=timezone.localdate(),
         )
         Transaction.objects.create(
             user=self.user2, account=self.acc2, category=Category.objects.create(
                 user=self.user2, name='Food', type='EXPENSE',
             ),
-            amount=Decimal('100.00'), type='EXPENSE', date=timezone.now().date(),
+            amount=Decimal('100.00'), type='EXPENSE', date=timezone.localdate(),
         )
 
         response = self.client1.get(reverse('budget_list'))

@@ -62,7 +62,7 @@ class Transaction(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     type = models.CharField(max_length=20, choices=TRANSACTION_TYPES)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='transactions')
-    date = models.DateField(default=timezone.now)
+    date = models.DateField(default=timezone.localdate)
     note = models.TextField(blank=True)
     receipt = models.ImageField(upload_to='receipts/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -71,12 +71,16 @@ class Transaction(models.Model):
         if self.amount <= Decimal('0.00'):
             raise ValidationError({'amount': 'Amount must be greater than zero.'})
         # Buffer: max 7 days in the future
-        if self.date > timezone.now().date() + timedelta(days=7):
+        if self.date > timezone.localdate() + timedelta(days=7):
             raise ValidationError({'date': 'Transaction date cannot be more than 7 days in the future.'})
 
     def save(self, *args, **kwargs):
         self.clean()
         super().save(*args, **kwargs)
+
+    @property
+    def title(self):
+        return self.note or (self.category.name if self.category else 'No name')
 
     def __str__(self):
         return f"{self.get_type_display()} of {self.amount} on {self.date}"
@@ -137,6 +141,10 @@ class RecurringTransaction(models.Model):
     def clean(self):
         if self.amount <= Decimal('0.00'):
             raise ValidationError({'amount': 'Amount must be greater than zero.'})
+
+    @property
+    def title(self):
+        return self.note or (self.category.name if self.category else 'Payment')
 
     def __str__(self):
         return f"{self.frequency} {self.get_type_display()} of {self.amount}"

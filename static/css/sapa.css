@@ -1,6 +1,6 @@
 @font-face{font-family:Anybody;src:url(../fonts/anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap;unicode-range:U+0000-00FF,U+2010-2026,U+2190-2193,U+2212}
 @font-face{font-family:Anybody;src:url(../fonts/anybody-naira.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap;unicode-range:U+20A6}
-:root{--mood:#c9f06b;--ink:#12241a;--paper:#fffdf4;--note:#0f6b45;--wide:118%}
+:root{--mood:#c9f06b;--ink:#12241a;--paper:#fffdf4;--note:#0f6b45;--wide:108%}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--mood);color:var(--ink);font:450 1rem/1.5 Anybody,system-ui,sans-serif;font-stretch:92%;transition:background-color .5s}
@@ -20,7 +20,7 @@ button{cursor:pointer}
 .say{position:relative;z-index:2;padding:clamp(.5rem,3vh,2.5rem) clamp(1rem,4vw,3rem) 0}
 .say h1{margin:0;font-size:clamp(1.15rem,2.2vw,1.7rem);font-weight:650;line-height:1.25}
 .say h1 small{display:block;margin-top:.2rem;font-size:.95rem;font-weight:450}
-.date{display:block;margin:1.1rem 0 .7rem;font-weight:900;font-stretch:var(--wide);font-size:clamp(3rem,17vw,6.2rem);line-height:.86;letter-spacing:-.02em;transition:font-stretch .5s cubic-bezier(.2,.8,.2,1)}
+.date{display:block;margin:1.1rem 0 .7rem;font-weight:900;font-stretch:var(--wide);font-size:clamp(2.6rem,14vw,6.2rem);line-height:.86;letter-spacing:-.02em;transition:font-stretch .5s cubic-bezier(.2,.8,.2,1)}
 .date span{display:block;white-space:nowrap}
 .why{margin:0;max-width:38ch;font-size:1.06rem;min-height:4.5em}
 .why b{font-weight:800}
@@ -70,13 +70,14 @@ h2{margin:0 0 .6rem;font-size:clamp(2rem,6vw,3.6rem);line-height:.98;font-weight
 .app dt{font-weight:800;font-size:1.2rem}
 .app dd{margin:.2rem 0 0;max-width:46ch}
 .cta{display:flex;flex-wrap:wrap;gap:.6rem}
-.cta a{display:inline-flex;align-items:center;min-height:54px;padding:0 1.5rem;border-radius:4px;font-weight:750;text-decoration:none;border:2px solid var(--ink)}
+.cta a,.cta button{display:inline-flex;align-items:center;min-height:54px;padding:0 1.5rem;border-radius:4px;font-weight:750;text-decoration:none;border:2px solid var(--ink);background:none}
+.cta .solid{background:var(--ink)}
 .foot{padding:1.5rem clamp(1rem,4vw,3rem) 2.5rem;background:var(--ink);color:var(--paper)}
 .foot p{margin:0;max-width:70ch}
 
 @media(min-width:900px){
  .stage{min-height:max(calc(100svh - 76px),620px);grid-template-columns:minmax(0,1.35fr) minmax(360px,.8fr);align-items:start;gap:1rem}
- .date{font-size:clamp(5rem,10.4vw,11rem)}
+ .date{font-size:clamp(4.6rem,8.8vw,10rem)}
  .say{padding-top:clamp(1rem,5vh,4rem)}
  .desk{align-self:center;padding:1.6rem;margin-left:0}
  .blow{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:.6rem 0 0;padding:0}

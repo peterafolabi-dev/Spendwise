@@ -1,151 +1,24 @@
 {% extends 'base.html' %}
-{% load static humanize %}
-
-{% block title %}Accounts — SpendWise{% endblock %}
-
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-in-up">
-
-    {# ── Page Header ── #}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Accounts</h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage your wallets, bank accounts, cards, and savings vaults.</p>
-        </div>
-        <a href="{% url 'account_create' %}"
-           class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            Add Account
-        </a>
-    </div>
-
-    {# ── 1. High-Level Net Balance KPI Summary Bar ── #}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <!-- Total Net Balance -->
-        <div class="bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Net Balance</span>
-                <span class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-bold">₦</span>
-            </div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                ₦<span class="currency-val">{{ total_balance|floatformat:2|intcomma }}</span>
-            </div>
-            <div class="mt-1.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span class="inline-flex w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>{{ accounts_count }} Active Ledger{{ accounts_count|pluralize }}</span>
-            </div>
-        </div>
-
-        <!-- Total Inflow -->
-        <div class="bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Inflow</span>
-                <span class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm">📈</span>
-            </div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums">
-                +₦<span class="currency-val">{{ total_inflow|floatformat:2|intcomma }}</span>
-            </div>
-            <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Lifetime credited income
-            </div>
-        </div>
-
-        <!-- Total Outflow -->
-        <div class="bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Outflow</span>
-                <span class="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-sm">📉</span>
-            </div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight tabular-nums">
-                -₦<span class="currency-val">{{ total_outflow|floatformat:2|intcomma }}</span>
-            </div>
-            <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Lifetime debited expenses
-            </div>
-        </div>
-    </div>
-
-    {# ── 2. Responsive 3-Column Grid & Account Cards ── #}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-container">
-        {% for account in object_list %}
-        {% with balance=account.current_balance %}
-        <div class="group relative bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xl transition-all duration-300 rounded-2xl p-6 flex flex-col justify-between gap-5 animate-stagger-item">
-            
-            <!-- Top Row: Icon Badge & Dropdown Actions -->
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <!-- Single Account Icon Badge in Top-Left Corner -->
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0
-                        {% if account.type == 'BANK' %}bg-blue-500/10 border border-blue-500/20 text-blue-400
-                        {% elif account.type == 'SAVINGS' %}bg-amber-500/10 border border-amber-500/20 text-amber-400
-                        {% elif account.type == 'CARD' %}bg-violet-500/10 border border-violet-500/20 text-violet-400
-                        {% else %}bg-emerald-500/10 border border-emerald-500/20 text-emerald-400{% endif %}">
-                        {% if account.type == 'BANK' %}🏦
-                        {% elif account.type == 'SAVINGS' %}🔒
-                        {% elif account.type == 'CARD' %}💳
-                        {% else %}💵{% endif %}
-                    </div>
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">{{ account.name }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
-                            {% if account.type == 'BANK' %}Bank Account
-                            {% elif account.type == 'SAVINGS' %}Savings Vault
-                            {% elif account.type == 'CARD' %}Credit Card
-                            {% else %}Cash Wallet{% endif %}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Sleek Ghost Action Menu (···) -->
-                <div class="relative group/menu">
-                    <button type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" title="Account actions">
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"/>
-                        </svg>
-                    </button>
-                    <div class="hidden group-hover/menu:block group-focus-within/menu:block absolute right-0 top-8 w-32 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl py-1 z-20 text-xs">
-                        <a href="{% url 'account_update' account.pk %}" class="flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors">
-                            <span>✏️</span> Edit
-                        </a>
-                        <a href="{% url 'account_delete' account.pk %}" class="flex items-center gap-2 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
-                            <span>🗑️</span> Delete
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Middle: Formatted Amount with Comma Separation -->
-            <div class="py-2">
-                <div class="text-xs font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Current Balance</div>
-                <div class="text-3xl font-extrabold {% if balance < 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-900 dark:text-white{% endif %} tracking-tight tabular-nums leading-tight">
-                    ₦<span class="currency-val">{{ balance|floatformat:2|intcomma }}</span>
-                </div>
-                <div class="text-[11px] text-slate-400 mt-1">Baseline: ₦<span class="currency-val">{{ account.starting_balance|floatformat:2|intcomma }}</span></div>
-            </div>
-
-            <!-- Bottom: Footer Badge linking to filtered transactions -->
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                <a href="{% url 'transaction_list' %}?account={{ account.pk }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-500 hover:text-emerald-400 hover:underline transition-all">
-                    <span>View Transactions</span>
-                    <svg class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-                    </svg>
-                </a>
-                <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">ID #{{ account.pk }}</span>
-            </div>
-        </div>
-        {% endwith %}
-        {% endfor %}
-
-        <!-- 3. Quick-Add Dashed Action Tile -->
-        <a href="{% url 'account_create' %}" class="border-2 border-dashed border-slate-300 dark:border-slate-800 hover:border-emerald-500/50 rounded-2xl flex flex-col items-center justify-center p-8 text-slate-500 hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-all cursor-pointer min-h-[220px] group">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            </div>
-            <span class="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-400 transition-colors">+ Add Account</span>
-            <span class="text-xs text-slate-400 mt-1">Connect a bank, wallet, card, or vault</span>
-        </a>
-    </div>
-
+{% load money %}
+{% block title %}Accounts | SpendWise{% endblock %}
+{% block hero %}
+<div class="in">
+  <h1 class="big">{% if account_rows %}You have {{ total_balance|round_naira }}{% else %}Where is your money?{% endif %}</h1>
+  <p class="sub">{% if account_rows %}In {{ accounts_count }} place{{ accounts_count|pluralize }}, by your own records. SpendWise is not connected to any bank.{% else %}Add each place you keep money: bank, wallet, cash or savings.{% endif %}</p>
+  <div class="acts"><a class="btn fill" href="{% url 'account_create' %}">Add an account</a></div>
 </div>
+{% endblock %}
+{% block content %}
+<section class="sec">
+  <ul class="stacks">{% for a in account_rows %}<li>
+    <a class="stack{% if a.balance < 0 %} minus{% endif %}" href="{% url 'transaction_list' %}?account={{ a.pk }}" aria-label="See what moved in {{ a.name }}" style="--h:{{ a.height|stringformat:'.1f' }}"><i></i></a>
+    <div class="what"><span>{{ a.name }}</span><b>{{ a.balance|round_naira }}</b><small class="small">{{ a.get_type_display }}</small>
+      {% if a.balance < 0 %}<p class="wrong">Below zero. Some money in was not recorded.</p>{% endif %}
+      <div class="acts"><a class="link" href="{% url 'account_update' a.pk %}">Change</a><a class="link" href="{% url 'account_delete' a.pk %}">Delete</a></div></div>
+  </li>{% endfor %}</ul>
+</section>
+<section class="sec">
+  <h2>Since you started</h2>
+  <ul class="rows"><li class="r"><div><strong>Came in</strong></div><span class="amt2 in-money">{{ total_inflow|round_naira }}</span></li><li class="r"><div><strong>Went out</strong></div><span class="amt2">{{ total_outflow|round_naira }}</span></li></ul>
+</section>
 {% endblock %}

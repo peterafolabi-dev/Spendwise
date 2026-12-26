@@ -15,6 +15,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
@@ -23,11 +24,13 @@ from django.urls import reverse_lazy
 from django.http import HttpResponse, JsonResponse
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 from .models import Account, Category, Transaction, Budget, BudgetAlert, RecurringTransaction, SavingsGoal, PasskeyCredential, category_for
+from . import demo, insight
 from .forms import (AccountForm, CategoryForm, TransactionForm, BudgetForm, 
                    RecurringTransactionForm, SavingsGoalForm)
 from webauthn import (
@@ -160,7 +163,7 @@ def health_check(request):
 def dashboard_view(request):
     user = request.user
     accounts = Account.objects.filter(user=user)
-    today = timezone.now().date()
+    today = timezone.localdate()
     current_month_start = today.replace(day=1)
 
     account_balances = accounts.annotate(
@@ -185,7 +188,7 @@ def dashboard_view(request):
     income = transactions.filter(type='INCOME').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     expenses = transactions.filter(type='EXPENSE').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
-    recent_transactions = Transaction.objects.filter(user=user).order_by('-date', '-created_at')[:8]
+    recent_transactions = Transaction.objects.filter(user=user).select_related('category').order_by('-date', '-created_at')[:8]
     budgets = Budget.objects.filter(user=user).select_related('category').annotate(
         month_spent=Sum(
             'category__transactions__amount',
@@ -289,9 +292,17 @@ def dashboard_view(request):
     ] if historical_income or historical_expenses else []
     projected_balance = total_balance + average_daily_net * Decimal('90') if forecast else None
 
-    recurring_bills = RecurringTransaction.objects.filter(user=user).order_by('next_due_date')[:4]
+    recurring_bills = RecurringTransaction.objects.filter(user=user).select_related('category').order_by('next_due_date')[:4]
 
+    forecast_line = insight.forecast(user, today)
     context = {
+        'sapa_now': forecast_line,
+        'line_json': json.dumps([
+            {'date': p['date'].isoformat(), 'balance': round(float(p['balance'])), 'event': round(float(p['event']))}
+            for p in forecast_line['line']
+        ]),
+        'noticed': insight.noticed(user, today, limit=4),
+        'budgets_left': insight.budget_pace(user, today),
         'budget_alerts': collect_budget_alerts(user),
         'total_balance': total_balance,
         'monthly_income': income,
@@ -535,6 +546,21 @@ def copilot_chat(request):
         )
     return JsonResponse({'status': 'success', 'reply': reply})
 
+def _other_sessions(request):
+    """Live sessions of this user, apart from the one making the request."""
+    mine = str(request.user.pk)
+    return [
+        session for session in Session.objects.filter(expire_date__gt=timezone.now()).exclude(pk=request.session.session_key)
+        if session.get_decoded().get('_auth_user_id') == mine
+    ]
+
+
+def _sign_out_everywhere_else(request):
+    keys = [session.pk for session in _other_sessions(request)]
+    Session.objects.filter(pk__in=keys).delete()
+    return len(keys)
+
+
 @login_required
 def profile_view(request):
     user = request.user
@@ -562,14 +588,6 @@ def profile_view(request):
                 for error in form.errors.values():
                     messages.error(request, error.as_text())
                     
-        elif action == 'update_preferences':
-            payday = request.POST.get('payday', '1st')
-            privacy_mode = request.POST.get('privacy_mode') == 'on'
-            request.session['spendwise_payday'] = payday
-            request.session['spendwise_privacy_mode'] = privacy_mode
-            messages.success(request, 'Financial and app preferences updated.')
-            return redirect('profile')
-            
         elif action == 'reset_demo_data':
             Transaction.objects.filter(user=user).delete()
             RecurringTransaction.objects.filter(user=user).delete()
@@ -577,7 +595,8 @@ def profile_view(request):
             return redirect('profile')
             
         elif action == 'revoke_sessions':
-            messages.success(request, 'All other active browser sessions have been revoked.')
+            count = _sign_out_everywhere_else(request)
+            messages.success(request, f"Signed out of {count} other device{'' if count == 1 else 's'}." if count else 'You were not signed in anywhere else.')
             return redirect('profile')
 
         elif action == 'remove_passkey':
@@ -611,14 +630,59 @@ def profile_view(request):
         'passkeys': passkeys,
         'accounts_count': Account.objects.filter(user=user).count(),
         'transactions_count': Transaction.objects.filter(user=user).count(),
-        'selected_payday': request.session.get('spendwise_payday', '1st'),
-        'default_privacy': request.session.get('spendwise_privacy_mode', False),
+        'other_sessions': len(_other_sessions(request)),
     }
     return render(request, 'tracker/profile.html', context)
+
+# model: (name in a sentence, hint on the form, list page)
+FORM_PAGES = {
+    Account: ('account', 'Anywhere you keep money. SpendWise never connects to it.', 'account_list'),
+    Category: ('category', '', 'category_list'),
+    Transaction: ('transaction', '', 'transaction_list'),
+    Budget: ('budget', 'It starts again on the 1st of every month.', 'budget_list'),
+    SavingsGoal: ('goal', '', 'savings_list'),
+    RecurringTransaction: ('bill or salary', 'Add it once and your sapa day will count it every time.', 'recurring_list'),
+}
+
 
 class UserOwnedMixin(LoginRequiredMixin):
     def get_queryset(self):
         return super().get_queryset().filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        name, hint, back = FORM_PAGES[self.model]
+        context.update({'today': timezone.localdate(), 'back': reverse_lazy(back)})
+        if 'form' in context:
+            context.update({
+                'page_title': f"{'Change this' if self.object else 'Add a' + ('n' if name[0] in 'aeiou' else '')} {name}",
+                'page_hint': hint,
+                'delete_url': reverse_lazy(back.replace('_list', '_delete'), args=[self.object.pk]) if self.object else None,
+                'kinds': [('EXPENSE', 'Money out'), ('INCOME', 'Money in')] if self.model is not Account else None,
+                'category_types': {c.pk: c.type for c in Category.objects.filter(user=self.request.user)},
+            })
+        if self.template_name == 'tracker/generic_confirm_delete.html':
+            context['thing_name'], context['consequence'] = _what_goes(self.object)
+        return context
+
+
+def _what_goes(thing):
+    """Name something about to be deleted, and say what disappears with it."""
+    if isinstance(thing, Account):
+        rows = thing.transactions.count()
+        goals, bills = thing.savingsgoal_set.count(), thing.recurringtransaction_set.count()
+        lost = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in ((rows, 'transaction'), (goals, 'goal'), (bills, 'bill')) if n]
+        return thing.name, (f"{' and '.join(lost)} in it will be deleted too. " if lost else '') + 'This cannot be undone.'
+    if isinstance(thing, Category):
+        rows = thing.transactions.count()
+        return thing.name, f"{rows} transaction{'' if rows == 1 else 's'} will move to Uncategorised. A budget on it is deleted." if rows else 'Nothing uses it. A budget on it is deleted.'
+    if isinstance(thing, Budget):
+        return f'the {thing.category.name} budget', 'Your transactions stay.'
+    if isinstance(thing, SavingsGoal):
+        return thing.name, 'The money stays in its account.'
+    if isinstance(thing, RecurringTransaction):
+        return thing.title, 'Payments you already recorded stay.'
+    return thing.title, f'{insight.naira(thing.amount)} on {thing.date:%-d %B}. This cannot be undone.'
 
 class UserFormMixin:
     def get_form_kwargs(self):
@@ -640,10 +704,17 @@ class AccountListView(UserOwnedMixin, ListView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         accounts = list(self.get_queryset())
-        total_balance = sum((acc.current_balance() for acc in accounts), Decimal('0.00'))
+        known = dict(insight.balances(user))
+        for acc in accounts:
+            acc.balance = known.get(acc, Decimal('0.00'))
+        biggest = max((abs(acc.balance) for acc in accounts), default=Decimal('0.00'))
+        for acc in accounts:
+            acc.height = float(abs(acc.balance) * 100 / biggest) if biggest else 0
+        total_balance = sum((acc.balance for acc in accounts), Decimal('0.00'))
         total_inflow = Transaction.objects.filter(user=user, type='INCOME').aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
         total_outflow = Transaction.objects.filter(user=user, type='EXPENSE').aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
         context.update({
+            'account_rows': accounts,
             'total_balance': total_balance,
             'accounts_count': len(accounts),
             'total_inflow': total_inflow,
@@ -654,7 +725,7 @@ class AccountListView(UserOwnedMixin, ListView):
 class AccountCreateView(UserOwnedMixin, CreateView):
     model = Account
     form_class = AccountForm
-    template_name = 'tracker/account_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('account_list')
 
     def form_valid(self, form):
@@ -664,7 +735,7 @@ class AccountCreateView(UserOwnedMixin, CreateView):
 class AccountUpdateView(UserOwnedMixin, UpdateView):
     model = Account
     form_class = AccountForm
-    template_name = 'tracker/account_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('account_list')
 
 class AccountDeleteView(UserOwnedMixin, DeleteView):
@@ -676,6 +747,18 @@ class AccountDeleteView(UserOwnedMixin, DeleteView):
 class CategoryListView(UserOwnedMixin, ListView):
     model = Category
     template_name = 'tracker/categories.html'
+
+    def get_queryset(self):
+        since = timezone.localdate() - timezone.timedelta(days=29)
+        return super().get_queryset().annotate(
+            used=Count('transactions'),
+            recent=Sum('transactions__amount', filter=Q(transactions__date__gte=since)),
+        ).order_by('type', F('recent').desc(nulls_last=True), 'name')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['spent_in'] = sum(1 for c in context['object_list'] if c.type == 'EXPENSE' and c.recent)
+        return context
 
 class CategoryCreateView(UserOwnedMixin, CreateView):
     model = Category
@@ -702,16 +785,42 @@ def category_delete_view(request, pk):
         RecurringTransaction.objects.filter(category=category).update(category=uncategorised)
         category.delete()
         return redirect('category_list')
-    return render(request, 'tracker/generic_confirm_delete.html', {'object': category})
+    return render(request, 'tracker/generic_confirm_delete.html', {
+        'object': category, 'thing_name': _what_goes(category)[0], 'consequence': _what_goes(category)[1], 'back': reverse_lazy('category_list'),
+    })
 
 # Transaction CRUD
 class TransactionListView(UserOwnedMixin, ListView):
     model = Transaction
     template_name = 'tracker/transactions.html'
     ordering = ['-date', '-created_at']
+    paginate_by = 60
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        everything = self.object_list
+        days = {}
+        for tx in context['object_list']:
+            days.setdefault(tx.date, []).append(tx)
+        query = self.request.GET.copy()
+        query.pop('page', None)
+        context.update({
+            'days': [
+                {'date': day, 'rows': rows, 'out': sum((t.amount for t in rows if t.type == 'EXPENSE'), Decimal('0.00'))}
+                for day, rows in days.items()
+            ],
+            'found_out': insight.total(everything.filter(type='EXPENSE').order_by()),
+            'found_in': insight.total(everything.filter(type='INCOME').order_by()),
+            'found_count': everything.count(),
+            'filtered': any(self.request.GET.get(k) for k in ('q', 'type', 'account', 'date_from', 'date_to')),
+            'query': query.urlencode(),
+            'my_accounts': Account.objects.filter(user=self.request.user).order_by('pk'),
+            'my_categories': Category.objects.filter(user=self.request.user).order_by('type', 'name'),
+        })
+        return context
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().select_related('account', 'category')
         search = self.request.GET.get('q', '').strip()[:100]
         flow_type = self.request.GET.get('type', '')
         account_id = self.request.GET.get('account')
@@ -754,13 +863,13 @@ class TransactionListView(UserOwnedMixin, ListView):
 class TransactionCreateView(UserOwnedMixin, UserFormMixin, CreateView):
     model = Transaction
     form_class = TransactionForm
-    template_name = 'tracker/transaction_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('transaction_list')
 
 class TransactionUpdateView(UserOwnedMixin, UserFormMixin, UpdateView):
     model = Transaction
     form_class = TransactionForm
-    template_name = 'tracker/transaction_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('transaction_list')
 
     def form_valid(self, form):
@@ -836,13 +945,17 @@ def transaction_update_ajax(request, pk):
                 data = request.POST
             
             if 'amount' in data and data['amount'] != '':
-                tx.amount = Decimal(str(data['amount']))
+                tx.amount = insight.to_amount(data['amount'])
+                if not tx.amount:
+                    raise ValidationError('Type an amount above zero.')
             if 'note' in data:
                 tx.note = data['note']
             if 'type' in data and data['type'] in ('INCOME', 'EXPENSE'):
                 tx.type = data['type']
             if 'date' in data and data['date']:
-                tx.date = data['date']
+                tx.date = parse_date(str(data['date']))
+                if not tx.date:
+                    raise ValidationError('That date is not valid.')
             if 'account_id' in data and data['account_id']:
                 tx.account = get_object_or_404(Account, pk=data['account_id'], user=request.user)
             if 'category_id' in data:
@@ -868,53 +981,29 @@ def transaction_update_ajax(request, pk):
                     'date_formatted': tx.date.strftime('%b %d, %Y'),
                 }
             })
-        except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+        except ValidationError as e:
+            return JsonResponse({'status': 'error', 'message': ' '.join(e.messages)}, status=400)
     return JsonResponse({'status': 'error', 'message': 'Invalid request method.'}, status=405)
 
 @login_required
 def split_transaction_save(request, pk):
-    """Adjusts the transaction amount down to user's personal share and optionally logs the remaining balance as IOU/Pending Reimbursement."""
-    if request.method == 'POST':
-        try:
-            tx = get_object_or_404(Transaction, pk=pk, user=request.user)
-            data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
-            personal_share = Decimal(str(data.get('personal_share', tx.amount)))
-            iou_amount = Decimal(str(data.get('iou_amount', 0)))
-            participants = data.get('participants', 'Friends')
-            
-            # Find or create IOU / Reimbursement category
-            iou_cat = category_for(request.user, 'IOU & Reimbursements', 'EXPENSE', '🤝')
-            
-            orig_amount = tx.amount
-            orig_note = tx.note or (tx.category.name if tx.category else 'Expense')
-            
-            # Update current transaction to personal share
-            tx.amount = personal_share
-            tx.note = f"{orig_note} (My Share: ₦{personal_share:,.2f} of ₦{orig_amount:,.2f})"
-            tx.save()
-            
-            # If IOU amount > 0, create reimbursement transaction
-            if iou_amount > 0:
-                Transaction.objects.create(
-                    user=request.user,
-                    account=tx.account,
-                    amount=iou_amount,
-                    type='EXPENSE',
-                    category=iou_cat,
-                    date=tx.date,
-                    note=f"Owed by {participants}: ₦{iou_amount:,.2f} (from {orig_note})"
-                )
-            
-            return JsonResponse({
-                'status': 'success',
-                'message': f'Expense adjusted to ₦{personal_share:,.2f} and IOU recorded for ₦{iou_amount:,.2f}!',
-                'new_amount': float(personal_share),
-                'new_note': tx.note
-            })
-        except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
-    return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    """Keep the user's share on the transaction and record the rest as owed to them."""
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
+    share, people = insight.to_amount(data.get('personal_share')), str(data.get('participants') or 'friends')[:80]
+    with transaction.atomic():
+        tx = get_object_or_404(Transaction.objects.select_for_update(), pk=pk, user=request.user)
+        if tx.type != 'EXPENSE' or not share or share >= tx.amount:
+            return JsonResponse({'status': 'error', 'message': 'Your share must be less than the whole amount.'}, status=400)
+        owed, name = tx.amount - share, tx.title
+        tx.amount, tx.note = share, f'{name} (my share)'
+        tx.save()
+        Transaction.objects.create(
+            user=request.user, account=tx.account, amount=owed, type='EXPENSE', date=tx.date,
+            category=category_for(request.user, 'IOU & Reimbursements', 'EXPENSE', '🤝'), note=f'{name}: owed by {people}',
+        )
+    return JsonResponse({'status': 'success', 'message': f'Your share is {insight.naira(share)}. {insight.naira(owed)} is owed to you.'})
 
 @login_required
 def quick_add_transaction(request):
@@ -943,46 +1032,27 @@ class BudgetListView(UserOwnedMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['budget_alerts'] = collect_budget_alerts(self.request.user)
+        budgets = context['object_list']
+        context.update({
+            'budget_alerts': collect_budget_alerts(self.request.user),
+            'finished': [b for b in budgets if not b.left],
+            'next_to_finish': min((b for b in budgets if b.finish), key=lambda b: b.finish, default=None),
+            'left_total': sum((b.left for b in budgets), Decimal('0.00')),
+        })
         return context
 
     def get_queryset(self):
-        budgets = list(super().get_queryset().select_related('category'))
-        today = timezone.localdate()
-        month_start = today.replace(day=1)
-        next_month = (month_start + timezone.timedelta(days=32)).replace(day=1)
-        spent_by_category = dict(
-            Transaction.objects.filter(
-                user=self.request.user,
-                type='EXPENSE',
-                date__gte=month_start,
-                date__lt=next_month,
-                category_id__in=[budget.category_id for budget in budgets],
-            )
-            .values('category_id')
-            .annotate(total=Sum('amount'))
-            .values_list('category_id', 'total')
-        )
-
-        for budget in budgets:
-            spent = spent_by_category.get(budget.category_id, Decimal('0.00'))
-            budget.spent = spent
-            budget.usage_percent = min(int(spent * 100 / budget.limit), 100)
-            budget.is_over_limit = spent > budget.limit
-            budget.overage = max(spent - budget.limit, Decimal('0.00'))
-            budget.is_near_limit = not budget.is_over_limit and spent >= budget.limit * Decimal('0.8')
-
-        return budgets
+        return insight.budget_pace(self.request.user, timezone.localdate())
 
 class BudgetCreateView(UserOwnedMixin, UserFormMixin, CreateView):
     model = Budget
     form_class = BudgetForm
-    template_name = 'tracker/budget_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('budget_list')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        thirty_days_ago = timezone.now().date() - timezone.timedelta(days=30)
+        thirty_days_ago = timezone.localdate() - timezone.timedelta(days=30)
         cat_spend = {
             c.id: float(Transaction.objects.filter(user=self.request.user, category=c, type='EXPENSE', date__gte=thirty_days_ago).aggregate(t=Sum('amount'))['t'] or 0)
             for c in Category.objects.filter(user=self.request.user, type='EXPENSE')
@@ -993,12 +1063,12 @@ class BudgetCreateView(UserOwnedMixin, UserFormMixin, CreateView):
 class BudgetUpdateView(UserOwnedMixin, UserFormMixin, UpdateView):
     model = Budget
     form_class = BudgetForm
-    template_name = 'tracker/budget_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('budget_list')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        thirty_days_ago = timezone.now().date() - timezone.timedelta(days=30)
+        thirty_days_ago = timezone.localdate() - timezone.timedelta(days=30)
         cat_spend = {
             c.id: float(Transaction.objects.filter(user=self.request.user, category=c, type='EXPENSE', date__gte=thirty_days_ago).aggregate(t=Sum('amount'))['t'] or 0)
             for c in Category.objects.filter(user=self.request.user, type='EXPENSE')
@@ -1016,16 +1086,31 @@ class SavingsGoalListView(UserOwnedMixin, ListView):
     model = SavingsGoal
     template_name = 'tracker/savings_goals.html'
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        today = timezone.localdate()
+        known = dict(insight.balances(self.request.user))
+        goals = list(context['object_list'].select_related('account').order_by('target_date'))
+        # Goals that share an account share its money: the nearest date is filled first.
+        for goal in goals:
+            free = max(known.get(goal.account, Decimal('0.00')), Decimal('0.00'))
+            goal.plan = insight.goal_plan(goal, min(free, goal.target_amount), today)
+            known[goal.account] = free - goal.plan['saved']
+        context['goals'] = goals
+        context['weekly_total'] = sum((g.plan['weekly'] for g in goals), Decimal('0.00'))
+        context['next_goal'] = next((g for g in goals if g.plan['left']), None)
+        return context
+
 class SavingsGoalCreateView(UserOwnedMixin, UserFormMixin, CreateView):
     model = SavingsGoal
     form_class = SavingsGoalForm
-    template_name = 'tracker/savings_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('savings_list')
 
 class SavingsGoalUpdateView(UserOwnedMixin, UserFormMixin, UpdateView):
     model = SavingsGoal
     form_class = SavingsGoalForm
-    template_name = 'tracker/savings_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('savings_list')
 
 class SavingsGoalDeleteView(UserOwnedMixin, DeleteView):
@@ -1053,16 +1138,30 @@ class RecurringListView(UserOwnedMixin, ListView):
         for recurring in qs.filter(type='EXPENSE'):
             monthly_commitments += recurring.amount * monthly_factors[recurring.frequency]
         active_count = qs.count()
-        next_bill = qs.filter(next_due_date__gte=timezone.now().date()).order_by('next_due_date').first() or qs.first()
+        next_bill = qs.filter(next_due_date__gte=timezone.localdate()).order_by('next_due_date').first() or qs.first()
         
         # Check if next bill is due in <= 3 days
         due_soon = False
         days_until_next = None
         if next_bill:
-            days_until_next = (next_bill.next_due_date - timezone.now().date()).days
+            days_until_next = (next_bill.next_due_date - timezone.localdate()).days
             due_soon = 0 <= days_until_next <= 3
 
+        today = timezone.localdate()
+        month_ahead = []
+        for rule in qs.select_related('category', 'account'):
+            for day in insight.due_dates(rule, today, today + timezone.timedelta(days=30)):
+                month_ahead.append({'date': day, 'rule': rule})
+        month_ahead.sort(key=lambda item: item['date'])
+        by_day = {}
+        for item in month_ahead:
+            by_day.setdefault(item['date'], []).append(item['rule'])
         context.update({
+            'today': today,
+            'ahead_out': sum((i['rule'].amount for i in month_ahead if i['rule'].type == 'EXPENSE'), Decimal('0.00')),
+            'ahead_in': sum((i['rule'].amount for i in month_ahead if i['rule'].type == 'INCOME'), Decimal('0.00')),
+            'strip': [{'date': today + timezone.timedelta(days=n), 'rules': by_day.get(today + timezone.timedelta(days=n), [])} for n in range(31)],
+            'hidden_bills': insight.hidden_bills(self.request.user, today),
             'recurring_transactions': qs,
             'total_monthly_commitments': monthly_commitments,
             'active_subscriptions_count': active_count,
@@ -1075,13 +1174,17 @@ class RecurringListView(UserOwnedMixin, ListView):
 class RecurringCreateView(UserOwnedMixin, UserFormMixin, CreateView):
     model = RecurringTransaction
     form_class = RecurringTransactionForm
-    template_name = 'tracker/recurringtransaction_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('recurring_list')
+
+    def get_initial(self):
+        asked = {k: self.request.GET[k] for k in ('amount', 'note', 'category', 'account', 'next_due_date') if self.request.GET.get(k)}
+        return {'type': 'EXPENSE', 'frequency': 'MONTHLY', **super().get_initial(), **asked}
 
 class RecurringUpdateView(UserOwnedMixin, UserFormMixin, UpdateView):
     model = RecurringTransaction
     form_class = RecurringTransactionForm
-    template_name = 'tracker/recurringtransaction_form.html'
+    template_name = 'tracker/generic_form.html'
     success_url = reverse_lazy('recurring_list')
 
 class RecurringDeleteView(UserOwnedMixin, DeleteView):
@@ -1089,18 +1192,143 @@ class RecurringDeleteView(UserOwnedMixin, DeleteView):
     template_name = 'tracker/generic_confirm_delete.html'
     success_url = reverse_lazy('recurring_list')
 
+@login_required
+@require_POST
+def recurring_pay(request, pk):
+    """Record a scheduled payment as made today and move it to its next date."""
+    today = timezone.localdate()
+    with transaction.atomic():
+        rule = get_object_or_404(RecurringTransaction.objects.select_for_update(), pk=pk, user=request.user)
+        if request.POST.get('due') != rule.next_due_date.isoformat():
+            messages.info(request, 'That one was already recorded.')
+            return redirect('recurring_list')
+        Transaction.objects.create(
+            user=request.user, account=rule.account, amount=rule.amount, type=rule.type,
+            category=rule.category, note=rule.note, date=today,
+        )
+        due = rule.next_due_date
+        anchor = due.day
+        following = insight.next_after(due, rule.frequency, anchor)
+        while following <= today:
+            following = insight.next_after(following, rule.frequency, anchor)
+        rule.next_due_date, rule.last_processed = following, today
+        rule.save(update_fields=['next_due_date', 'last_processed'])
+    messages.success(request, f"{rule.title} recorded. Next one is {following:%-d %B}.")
+    return redirect('recurring_list')
+
+
 # Reports
+def _asked_month(request, today):
+    asked = parse_date(f"{request.GET.get('month', '')}-01")
+    first = asked if asked and asked <= today and asked.year >= 2000 else today.replace(day=1)
+    return first
+
+
 @login_required
 def reports_view(request):
-    transactions = Transaction.objects.filter(user=request.user)
-    expenses = transactions.filter(type='EXPENSE').values('category__name').annotate(total=Sum('amount'))
-    incomes = transactions.filter(type='INCOME').values('category__name').annotate(total=Sum('amount'))
-    return render(request, 'tracker/reports.html', {
-        'expenses': list(expenses),
-        'incomes': list(incomes)
+    today = timezone.localdate()
+    report = insight.month_report(request.user, _asked_month(request, today), today)
+    return render(request, 'tracker/reports.html', {'report': report, 'bars': insight.year_bars(request.user, today), 'today': today})
+
+
+@login_required
+def story_view(request):
+    today = timezone.localdate()
+    report = insight.month_report(request.user, _asked_month(request, today), today)
+    return render(request, 'tracker/story.html', {'report': report, 'top': report['categories'][0] if report['categories'] else None})
+
+
+# Type it the way you say it
+@login_required
+def say(request):
+    """Read a sentence, or save the items the user has checked."""
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        data = None
+    if not isinstance(data, dict):
+        return JsonResponse({'status': 'error', 'message': 'Send a valid request.'}, status=400)
+    today = timezone.localdate()
+    if 'items' not in data:
+        items = insight.Reader(request.user, today).read(str(data.get('text', '')))
+        return JsonResponse({
+            'status': 'success',
+            'items': [{
+                'amount': str(i['amount']), 'type': i['type'], 'note': i['note'], 'date': i['date'].isoformat(),
+                'category': i['category'].pk if i['category'] else None, 'account': i['account'].pk if i['account'] else None,
+            } for i in items],
+            'categories': [{'id': c.pk, 'name': c.name, 'type': c.type} for c in Category.objects.filter(user=request.user).order_by('name', 'pk')],
+            'accounts': [{'id': a.pk, 'name': a.name} for a in Account.objects.filter(user=request.user).order_by('pk')],
+        })
+
+    items = data['items']
+    if not isinstance(items, list) or not 0 < len(items) <= 20 or not all(isinstance(i, dict) for i in items):
+        return JsonResponse({'status': 'error', 'message': 'There is nothing to save.'}, status=400)
+    accounts = {a.pk: a for a in Account.objects.filter(user=request.user)}
+    categories = {c.pk: c for c in Category.objects.filter(user=request.user)}
+    saved = []
+    try:
+        with transaction.atomic():
+            for i in items:
+                amount, account = insight.to_amount(i.get('amount')), accounts.get(i.get('account'))
+                category, day = categories.get(i.get('category')), parse_date(str(i.get('date', '')))
+                if not amount or not account or not day or i.get('type') not in ('INCOME', 'EXPENSE'):
+                    raise ValueError
+                saved.append(Transaction.objects.create(
+                    user=request.user, account=account, amount=amount, type=i['type'],
+                    category=category, note=str(i.get('note', ''))[:200], date=day,
+                ).pk)
+    except (ValueError, ValidationError, InvalidOperation):
+        return JsonResponse({'status': 'error', 'message': 'One of those has a wrong amount or date. Nothing was saved.'}, status=400)
+    request.session['just_saved'] = saved
+    f = insight.forecast(request.user, today)
+    return JsonResponse({'status': 'success', 'saved': len(saved), 'days': f['days']})
+
+
+@login_required
+@require_POST
+def say_undo(request):
+    """Remove only what the last save in this session added."""
+    ids = request.session.pop('just_saved', [])
+    count = Transaction.objects.filter(user=request.user, pk__in=ids).count()
+    Transaction.objects.filter(user=request.user, pk__in=ids).delete()
+    return JsonResponse({'status': 'success', 'removed': count})
+
+
+@require_POST
+def try_demo(request):
+    """Open a private sample account, no sign-up needed."""
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    if not rate_limit(f'demo_{get_client_ip(request)}', 6, 3600):
+        messages.error(request, 'Too many demos from this network. Try again in an hour.')
+        return redirect('login')
+    with transaction.atomic():
+        visitor = demo.new_visitor()
+    login(request, visitor, backend='django.contrib.auth.backends.ModelBackend')
+    request.session.set_expiry(demo.LIFE)
+    messages.info(request, 'This is a sample account just for you. Change anything. It is deleted after a day.')
+    return redirect('dashboard')
+
+
+@login_required
+def what_if(request):
+    """How much closer one purchase brings the day the money runs out."""
+    amount = insight.to_amount(request.GET.get('amount'))
+    if not amount:
+        return JsonResponse({'status': 'error', 'message': 'Type a price.'}, status=400)
+    today = timezone.localdate()
+    now, after = insight.forecast(request.user, today), insight.forecast(request.user, today, extra=amount)
+    look = insight.mood(after['days'])
+    return JsonResponse({
+        'status': 'success', 'days': after['days'], 'date': after['date'].isoformat() if after['date'] else None,
+        'lost': now['days'] - after['days'] if now['days'] is not None and after['days'] is not None else None,
+        'left': str(after['balance']), 'can': after['balance'] >= 0, 'colour': look['colour'], 'width': look['width'],
     })
 
-# Export / Import
+
 def escape_csv_formula(value):
     if isinstance(value, str) and value and value[0] in ('=', '+', '-', '@'):
         return "'" + value

@@ -1,56 +1,19 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Categories — SpendWise{% endblock %}
-
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-in-up">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Categories</h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Organise your income and expenses into clear buckets.</p>
-        </div>
-        <a href="{% url 'category_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            New Category
-        </a>
-    </div>
-
-    {% if object_list %}
-    {# ── Split into Income & Expense ── #}
-    {% regroup object_list by type as type_groups %}
-    {% for group in type_groups %}
-    <div class="mb-8">
-        <h2 class="text-xs font-bold uppercase tracking-widest mb-4 {% if group.grouper == 'INCOME' %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">
-            {% if group.grouper == 'INCOME' %}💰 Income{% else %}💸 Expense{% endif %}
-        </h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 stagger-container">
-            {% for cat in group.list %}
-            <div class="group bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-stagger-item flex flex-col items-center text-center gap-2">
-                <span class="text-3xl leading-none">{{ cat.icon }}</span>
-                <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ cat.name }}</p>
-                <div class="flex items-center gap-2 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <a href="{% url 'category_update' cat.pk %}" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium" aria-label="Edit {{ cat.name }}">Edit</a>
-                    <span class="text-slate-300 dark:text-slate-600">·</span>
-                    <a href="{% url 'category_delete' cat.pk %}" class="text-xs text-rose-500 dark:text-rose-400 hover:underline font-medium" aria-label="Delete {{ cat.name }}">Del</a>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-    {% endfor %}
-    {% else %}
-    <div class="flex flex-col items-center justify-center py-24 text-center animate-fade-in-up">
-        <div class="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center mb-4 animate-float">
-            <svg class="w-8 h-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
-        </div>
-        <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">No categories yet</h3>
-        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs mb-6">Create your first category to start organising your transactions.</p>
-        <a href="{% url 'category_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            Create a category
-        </a>
-    </div>
-    {% endif %}
+{% load money %}
+{% block title %}Categories | SpendWise{% endblock %}
+{% block hero %}
+<div class="in">
+  <h1 class="big">{% if spent_in %}You spent on {{ spent_in }} thing{{ spent_in|pluralize }}{% else %}Sort your money{% endif %}</h1>
+  <p class="sub">{% if spent_in %}In the last 30 days, biggest first.{% endif %} SpendWise learns which words belong to which category from what you record.</p>
+  <div class="acts"><a class="btn fill" href="{% url 'category_create' %}">Add a category</a></div>
 </div>
+{% endblock %}
+{% block content %}
+{% regroup object_list by type as groups %}
+{% for g in groups %}
+<section class="sec">
+  <h2>{% if g.grouper == 'INCOME' %}Money in{% else %}Money out{% endif %}</h2>
+  <ul class="rows">{% for c in g.list %}<li><a class="r" href="{% url 'category_update' c.pk %}"><span aria-hidden="true" style="font-size:1.4rem;width:1.6em;text-align:center">{{ c.icon|truncatechars:3 }}</span><div><strong>{{ c.name }}</strong><small>{% if c.used %}Used {{ c.used }} time{{ c.used|pluralize }}{% else %}Not used yet{% endif %}</small></div>{% if c.recent %}<span class="amt2">{{ c.recent|round_naira }}</span>{% endif %}<svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></a></li>{% endfor %}</ul>
+</section>
+{% endfor %}
 {% endblock %}

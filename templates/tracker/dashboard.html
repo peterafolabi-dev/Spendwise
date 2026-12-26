@@ -1,660 +1,80 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Dashboard — SpendWise{% endblock %}
-
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-in-up">
-
-    {% include 'tracker/_budget_alerts.html' with alert_return='dashboard' %}
-
-    {# ── Top Header & Executive Action Bar ── #}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                Financial Overview
-            </h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Welcome back, <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ user.first_name|default:user.username }}</span>. Figures below use your recorded account activity.
-            </p>
-        </div>
-
-        {# Header Action Bar #}
-        <div class="flex items-center gap-2.5 flex-wrap">
-            {# + New Transaction Button #}
-            <a href="{% url 'transaction_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                + New Transaction
-            </a>
-        </div>
-    </div>
-
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    {# ── 1. EXECUTIVE KPI CARDS ROW (RESPONSIVE 4-COLUMN) ───────────────────── #}
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-container">
-        
-        {# KPI 1: Consolidated Net Worth #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between backdrop-blur-xl">
-            <div class="flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Total Account Balance</p>
-                    <p class="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                        <span class="currency-val hide-amount" data-ngn-amount="{{ total_balance }}">₦{{ total_balance|floatformat:2 }}</span>
-                    </p>
-                </div>
-                {# Emerald Net-Worth Icon Badge #}
-                <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold text-lg shrink-0">
-                    ₦
-                </div>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                <span class="text-xs text-slate-500 dark:text-slate-400">Across {{ accounts|length }} account{{ accounts|length|pluralize }}</span>
-            </div>
-        </div>
-
-        {# KPI 2: Monthly Inflow #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between backdrop-blur-xl">
-            <div class="flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Monthly Inflow</p>
-                    <p class="mt-2 text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums">
-                        <span class="currency-val hide-amount" data-ngn-amount="{{ monthly_income }}">+₦{{ monthly_income|floatformat:2 }}</span>
-                    </p>
-                </div>
-                {# Standardized Emerald Inflow Badge #}
-                <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center text-lg shrink-0">
-                    📈
-                </div>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                <span class="text-xs text-slate-500 dark:text-slate-400">Recorded this cycle</span>
-            </div>
-        </div>
-
-        {# KPI 3: Monthly Outflow #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between backdrop-blur-xl">
-            <div class="flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Monthly Outflow</p>
-                    <p class="mt-2 text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight tabular-nums">
-                        <span class="currency-val hide-amount" data-ngn-amount="{{ monthly_expenses }}">-₦{{ monthly_expenses|floatformat:2 }}</span>
-                    </p>
-                </div>
-                {# Standardized Rose Outflow Badge #}
-                <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center text-lg shrink-0">
-                    📉
-                </div>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                <span class="text-xs text-slate-500 dark:text-slate-400">Category spending</span>
-            </div>
-        </div>
-
-        {# KPI 4: Safe-to-Spend Dial & Circular Progress Meter #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between backdrop-blur-xl">
-            <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0 pr-2">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Safe-to-Spend Dial</p>
-                    <p class="mt-2 text-2xl sm:text-3xl font-extrabold text-cyan-400 tracking-tight tabular-nums">
-                        <span class="currency-val hide-amount" data-ngn-amount="{{ safe_to_spend_today }}">₦{{ safe_to_spend_today|floatformat:0 }}</span>
-                        <span class="text-xs font-normal text-slate-400">/day</span>
-                    </p>
-                </div>
-                {# Standardized Cyan Safe-to-Spend Badge with Embedded Circular Gauge #}
-                <div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
-                    <svg class="w-12 h-12 transform -rotate-90" viewBox="0 0 48 48">
-                        {# Background track #}
-                        <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3.5"
-                                class="text-slate-200 dark:text-slate-800"/>
-                        {# Progress meter (Circumference ~119.38) #}
-                        <circle cx="24" cy="24" r="19" fill="none" stroke="#06b6d4" stroke-width="3.5"
-                                stroke-dasharray="119.38"
-                                stroke-dashoffset="{{ budget_gauge_offset }}"
-                                stroke-linecap="round"
-                                class="transition-all duration-1000 ease-out"/>
-                    </svg>
-                    <div class="absolute inset-0 flex items-center justify-center text-xs font-black text-cyan-400">
-                        ⚡
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                {% if budgets and total_budget_limit > 0 %}
-                    <span class="text-slate-500 dark:text-slate-400">Remaining: <strong class="currency-val text-white hide-amount" data-ngn-amount="{{ budget_remaining }}">₦{{ budget_remaining|floatformat:0 }}</strong></span>
-                    <span class="text-cyan-400 font-semibold">{{ days_left }}d left</span>
-                {% else %}
-                    <span class="text-slate-400">No active limit set</span>
-                    <a href="{% url 'budget_create' %}" class="text-cyan-400 hover:text-cyan-300 font-semibold underline">+ Set budget</a>
-                {% endif %}
-            </div>
-        </div>
-
-    </div>
-
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    {# ── 2. CHARTS: CATEGORY DONUT & SMOOTH 6-MONTH CURVED TREND ───────────── #}
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 stagger-container">
-        
-        {# Donut Chart: Spending by Category #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Spending by Category</h3>
-                    <p class="text-xs text-slate-400">Categorical envelope distribution</p>
-                </div>
-                <a href="{% url 'category_list' %}" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Manage →</a>
-            </div>
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-6 py-2">
-                <div id="donut-chart-container" class="relative w-48 h-48 flex items-center justify-center shrink-0">
-                    <div id="donut-skeleton" class="animate-pulse w-full h-full rounded-full border-8 border-slate-100 dark:border-slate-800"></div>
-                </div>
-                <div id="donut-legend" class="w-full sm:w-1/2 space-y-2.5">
-                    {# Populated by JavaScript #}
-                </div>
-            </div>
-        </div>
-
-        {# 6-Month Trend: Smooth Curved Area Fill with Glowing Gradients & Dark Tooltips #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl flex flex-col justify-between relative">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>6-Month Trend</span>
-                        <span class="text-[11px] font-semibold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700">Smooth Area</span>
-                    </h3>
-                    <p class="text-xs text-slate-400">Cashflow trajectory with glowing curved gradients</p>
-                </div>
-                <div class="flex items-center gap-3 text-xs">
-                    <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"></span> Income
-                    </span>
-                    <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                        <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-sm shadow-rose-400/50"></span> Expense
-                    </span>
-                </div>
-            </div>
-
-            {# SVG Curved Chart Container with Glowing Line Gradients #}
-            <div id="trend-curved-chart-wrapper" class="relative w-full h-52 flex items-center justify-center">
-                {# Rendered by JavaScript #}
-            </div>
-
-            {# Floating Dark Tooltip for 6-Month Trend #}
-            <div id="trend-dark-tooltip"
-                 class="hidden absolute z-30 pointer-events-none p-3 rounded-xl bg-slate-900/95 border border-slate-700/80 shadow-2xl backdrop-blur-xl text-xs space-y-1 transition-all duration-75">
-                <p id="tooltip-month-label" class="font-bold text-white mb-1">Month</p>
-                <div class="flex items-center justify-between gap-4 text-emerald-400 font-mono">
-                    <span>Income:</span>
-                    <span id="tooltip-income-val" class="font-bold">+₦0.00</span>
-                </div>
-                <div class="flex items-center justify-between gap-4 text-rose-400 font-mono">
-                    <span>Expense:</span>
-                    <span id="tooltip-expense-val" class="font-bold">-₦0.00</span>
-                </div>
-                <div class="pt-1 mt-1 border-t border-slate-800 flex items-center justify-between gap-4 text-cyan-300 font-mono font-semibold">
-                    <span>Net Surplus:</span>
-                    <span id="tooltip-net-val">₦0.00</span>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    {# ── 3. PREDICTIVE CASH FLOW RUNWAY (SMOOTH CURVED FORECAST) ────────────── #}
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 stagger-container">
-
-        {# Tool 1: Predictive Cash Flow Runway #}
-        <div class="lg:col-span-2 bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>🔮 Predictive Cash Flow Runway</span>
-                        <span class="text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2.5 py-0.5 rounded-full font-semibold">90-Day Trajectory</span>
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">A simple 90-day projection using your recorded average daily net cash flow. It is an estimate, not a guarantee.</p>
-                </div>
-                {% if forecast_has_data %}
-                <span id="runway-risk" class="text-xs font-semibold text-slate-500 bg-slate-500/10 border border-slate-500/20 px-3 py-1 rounded-xl">
-                    Based on 90 days of history
-                </span>
-                {% endif %}
-            </div>
-
-            {# Smooth Curved Area Fill with Glowing Line Gradient & Milestones #}
-            {% if forecast_has_data %}
-            <div class="relative py-2">
-                <svg class="w-full h-36 overflow-visible" viewBox="0 0 500 130" preserveAspectRatio="none">
-                    <defs>
-                        {# Cyan/Emerald Gradient for Forecast Runway #}
-                        <linearGradient id="runwayGradientCurved" x1="0%" y1="0%" x2="0%" y2="100%">
-                            <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.38"/>
-                            <stop offset="50%" stop-color="#10b981" stop-opacity="0.15"/>
-                            <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0"/>
-                        </linearGradient>
-                        <filter id="runwayGlow" x="-20%" y="-20%" width="140%" height="140%">
-                            <feGaussianBlur stdDeviation="3" result="blur" />
-                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                        </filter>
-                    </defs>
-
-                    {# Smooth Area Fill #}
-                    <path id="runway-area" d="" fill="url(#runwayGradientCurved)"/>
-
-                    {# Glowing Forecast Line #}
-                    <path id="runway-line" d=""
-                          fill="none" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"
-                          filter="url(#runwayGlow)"/>
-
-                    {# Milestone Pulsing Markers #}
-                    <circle data-runway-marker="0" r="5" fill="#06b6d4" stroke="#0f172a" stroke-width="2"/>
-                    <circle data-runway-marker="1" r="5" fill="#06b6d4" stroke="#0f172a" stroke-width="2"/>
-                    <circle data-runway-marker="2" r="5" fill="#10b981" stroke="#0f172a" stroke-width="2"/>
-                    <circle data-runway-marker="3" r="6" fill="#10b981" stroke="#0f172a" stroke-width="2" class="animate-pulse"/>
-                </svg>
-
-                <div class="flex justify-between text-xs text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-                    <span class="font-medium text-slate-300">Today: <strong id="runway-value-0" class="currency-val text-white"></strong></span>
-                    <span>Day 30: <strong id="runway-value-1" class="currency-val text-slate-300"></strong></span>
-                    <span>Day 60: <strong id="runway-value-2" class="currency-val text-slate-300"></strong></span>
-                    <span>Day 90: <strong id="runway-value-3" class="currency-val text-slate-300"></strong></span>
-                </div>
-            </div>
-            <script>
-                document.addEventListener('DOMContentLoaded', () => {
-                    const points = JSON.parse('{{ forecast_json|escapejs }}');
-                    if (!points.length) return;
-                    const values = points.map(point => point.balance);
-                    const minimum = Math.min(...values);
-                    const maximum = Math.max(...values);
-                    const range = maximum - minimum || Math.max(Math.abs(maximum) * 0.1, 1);
-                    const coords = points.map((point, index) => ({
-                        x: index * (500 / (points.length - 1)),
-                        y: 112 - ((point.balance - minimum) / range) * 94,
-                    }));
-                    const line = coords.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
-                    document.getElementById('runway-line').setAttribute('d', line);
-                    document.getElementById('runway-area').setAttribute('d', `${line} L 500 125 L 0 125 Z`);
-                    const formatter = new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 });
-                    points.forEach((point, index) => {
-                        const marker = document.querySelector(`[data-runway-marker="${index}"]`);
-                        marker.setAttribute('cx', coords[index].x);
-                        marker.setAttribute('cy', coords[index].y);
-                        document.getElementById(`runway-value-${index}`).textContent = `₦${formatter.format(point.balance)}`;
-                    });
-                    const risk = document.getElementById('runway-risk');
-                    if (risk && points[points.length - 1].balance < 0) {
-                        risk.textContent = 'Recent trend projects a negative balance';
-                        risk.classList.add('text-rose-500', 'bg-rose-500/10', 'border-rose-500/20');
-                    } else if (risk) {
-                        risk.textContent = 'Recent trend projects a positive balance';
-                        risk.classList.add('text-emerald-500', 'bg-emerald-500/10', 'border-emerald-500/20');
-                    }
-                });
-            </script>
-            {% else %}
-            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-5 py-8 text-center text-sm text-slate-500">
-                Add income or expense transactions to build a 90-day cash-flow projection.
-            </div>
-            {% endif %}
-        </div>
-
-        {# Tool 2: Savings Goal & Estimated Round-Ups #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl flex flex-col justify-between">
-            <div>
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Savings Goals</h3>
-                    <button type="button" onclick="fireConfetti()" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline">🎉 Celebrate</button>
-                </div>
-                {% if primary_goal %}
-                <div class="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 border border-slate-200/60 dark:border-slate-700/60 mb-4">
-                    <div class="flex justify-between items-start mb-2">
-                        <div>
-                            <p class="text-xs uppercase font-bold text-slate-400 tracking-wider">Top Goal</p>
-                            <h4 class="font-bold text-slate-900 dark:text-white mt-0.5">{{ primary_goal.name }}</h4>
-                        </div>
-                        <span class="text-lg font-black text-emerald-500">{{ primary_goal.progress_percentage }}%</span>
-                    </div>
-                    <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden mb-2">
-                        <div class="bg-emerald-500 h-full rounded-full transition-all duration-1000" style="width: {{ primary_goal.progress_percentage }}%"></div>
-                    </div>
-                    <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span>Linked balance: <strong class="currency-val">₦{{ primary_goal.account.current_balance|floatformat:0 }}</strong></span>
-                        <span>Target: <strong class="currency-val">₦{{ primary_goal.target_amount|floatformat:0 }}</strong></span>
-                    </div>
-                </div>
-                {% else %}
-                <div class="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl mb-4">
-                    No active savings goal yet. <a href="{% url 'savings_create' %}" class="text-emerald-500 underline font-semibold">Create one</a>
-                </div>
-                {% endif %}
-
-                {# Estimated Round-Ups #}
-                <div class="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20">
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-xl">🪙</span>
-                        <div>
-                            <p class="text-xs font-bold text-slate-900 dark:text-white">Potential Round-Ups</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Estimate if expenses round up to ₦100</p>
-                        </div>
-                    </div>
-                    <span class="text-sm font-black text-emerald-600 dark:text-emerald-400 currency-val hide-amount" data-ngn-amount="{{ roundup_estimate }}">
-                        +₦{{ roundup_estimate|floatformat:0 }}
-                    </span>
-                </div>
-            </div>
-            
-            <a href="{% url 'savings_list' %}" class="mt-4 block w-full py-2 text-center text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-emerald-500 transition-colors">
-                View All Savings Goals →
-            </a>
-        </div>
-
-    </div>
-
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    {# ── 4. SUBSCRIPTION RADAR & RECENT TRANSACTIONS ────────────────────────── #}
-    {# ══════════════════════════════════════════════════════════════════════════ #}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 stagger-container">
-        
-        {# Recurring Schedules #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>🔄 Recurring Schedules</span>
-                        <span class="text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full font-semibold">Scheduled</span>
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Upcoming dates from the schedules you entered</p>
-                </div>
-                <a href="{% url 'recurring_list' %}" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Manage →</a>
-            </div>
-
-            {% if recurring_bills %}
-            <div class="space-y-3">
-                {% for sub in recurring_bills %}
-                <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">{{ sub.category.icon|default:"🔄" }}</span>
-                        <div>
-                            <p class="text-sm font-bold text-slate-900 dark:text-white">{% if sub.note %}{{ sub.note }}{% elif sub.category %}{{ sub.category.name }}{% else %}Subscription{% endif %}</p>
-                            <p class="text-xs text-slate-400">Next due: <span class="font-medium text-slate-600 dark:text-slate-300">{{ sub.next_due_date|date:"M j, Y" }}</span> ({{ sub.get_frequency_display }})</p>
-                        </div>
-                    </div>
-                    <span class="text-sm font-bold text-rose-600 dark:text-rose-400 tabular-nums currency-val hide-amount" data-ngn-amount="{{ sub.amount }}">
-                        -₦{{ sub.amount|floatformat:2 }}
-                    </span>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="text-center py-6 text-xs text-slate-400">
-                No recurring schedules tracked. <a href="{% url 'recurring_create' %}" class="text-emerald-500 font-semibold underline">Add one now</a>.
-            </div>
-            {% endif %}
-        </div>
-
-        {# Recent Transactions #}
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-sm backdrop-blur-xl">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Recent Transactions</h3>
-                    <p class="text-xs text-slate-400">Instant chronological ledger</p>
-                </div>
-                <a href="{% url 'transaction_list' %}" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">View All →</a>
-            </div>
-
-            {% if recent_transactions %}
-            <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {% for tx in recent_transactions %}
-                <div class="py-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 px-2 rounded-xl transition-colors">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg {% if tx.type == 'INCOME' %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500{% else %}bg-rose-50 dark:bg-rose-500/10 text-rose-500{% endif %}">
-                            {{ tx.category.icon|default:"💸" }}
-                        </div>
-                        <div>
-                            <p class="text-sm font-semibold text-slate-900 dark:text-white truncate max-w-[180px] sm:max-w-xs">{% if tx.note %}{{ tx.note }}{% elif tx.category %}{{ tx.category.name }}{% else %}Transaction{% endif %}</p>
-                            <p class="text-xs text-slate-400">{{ tx.date|date:"M j" }} · {{ tx.account.name }}</p>
-                        </div>
-                    </div>
-                    <span class="text-sm font-bold {% if tx.type == 'INCOME' %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %} tabular-nums currency-val hide-amount" data-ngn-amount="{{ tx.amount }}">
-                        {% if tx.type == 'INCOME' %}+{% else %}-{% endif %}₦{{ tx.amount|floatformat:2 }}
-                    </span>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="text-center py-8 text-xs text-slate-400">
-                No recent transactions. Click "New Transaction" above to log your first expense!
-            </div>
-            {% endif %}
-        </div>
-
-    </div>
-
-</div>
+{% load money %}
+{% block title %}Home | SpendWise{% endblock %}
+{% block body %}home{% endblock %}
+{% block hero %}
+<section class="stage">
+  <canvas id="pile" aria-hidden="true" data-money="{{ total_balance|stringformat:'.0f' }}"></canvas>
+  <div class="say">
+    {% if not sapa_now.has_records %}
+    <h1>Hello {{ user.first_name|default:user.username }}</h1>
+    <strong class="date"><span>Let us</span><span>begin.</span></strong>
+    <p class="why" id="why">Add the money you have now in <a href="{% url 'account_list' %}">Accounts</a>, then tell me what you spend.</p>
+    {% elif sapa_now.days == 0 %}
+    <h1>By your records</h1>
+    <strong class="date"><span>Sapa</span><span>is here.</span></strong>
+    <p class="why" id="why">Your accounts add up to <b>{{ total_balance|round_naira }}</b>. If that is wrong, some money you received was not added.</p>
+    {% elif sapa_now.date %}
+    <h1>If nothing changes, sapa catches you on</h1>
+    <strong class="date"><span>{{ sapa_now.date|date:"l" }}</span><span>{{ sapa_now.date|date:"j M" }}</span></strong>
+    <p class="why" id="why">That is <b>{{ sapa_now.days }} day{{ sapa_now.days|pluralize }}</b> away. You have <b>{{ total_balance|round_naira }}</b> and spend about <b>{{ sapa_now.burn|round_naira }}</b> a day{% if sapa_now.rules %}, plus the bills you scheduled{% endif %}.</p>
+    {% else %}
+    <h1>If nothing changes</h1>
+    <strong class="date"><span>Sapa is</span><span>not close.</span></strong>
+    <p class="why" id="why">You have <b>{{ total_balance|round_naira }}</b>{% if sapa_now.burn %} and spend about <b>{{ sapa_now.burn|round_naira }}</b> a day{% endif %}. That holds for the next two years.</p>
+    {% endif %}
+  </div>
+  <div class="desk">{% include 'tracker/_say.html' with box='home' %}</div>
+</section>
 {% endblock %}
+{% block content %}
+{% if sapa_now.has_records %}
+<section class="sec">
+  <form class="buy" id="buy">
+    <div><h2>Can I buy it?</h2>
+      <label class="ask"><span aria-hidden="true">₦</span><input inputmode="numeric" autocomplete="off" placeholder="45,000" aria-label="Price, in naira"></label></div>
+    <p class="says" aria-live="polite">Type the price of anything. You will see what it does to your sapa day.</p>
+  </form>
+</section>
+{% endif %}
 
-{% block extra_js %}
-<script>
-// ── Chart Rendering ──────────────────────────────────────────────────────────
-document.addEventListener("DOMContentLoaded", () => {
-    const categoryData = JSON.parse('{{ cat_data_json|escapejs }}');
-    const monthsTrend = JSON.parse('{{ months_trend_json|escapejs }}');
+{% if noticed %}
+<section class="sec">
+  <h2>SpendWise noticed</h2>
+  <ul class="rows">{% for f in noticed %}<li><a class="r" href="{{ f.url }}"><div><strong class="n">{{ f.title }}</strong><small class="n">{{ f.detail }}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></a></li>{% endfor %}</ul>
+</section>
+{% endif %}
 
-    // 1. Render Donut Chart
-    renderCategoryDonut(categoryData);
+{% if sapa_now.burn or sapa_now.rules %}
+<section class="sec">
+  <h2>Your next {{ sapa_now.line|length|add:"-1" }} days</h2>
+  <p class="lead">Your balance if you keep spending the same way. Slide across it to see any day.</p>
+  <div class="read"><span id="when">Today</span><b class="n" id="have"></b></div>
+  <div class="chart" id="chart" role="img" aria-label="Line going from {{ total_balance|stringformat:'.0f' }} naira today{% if sapa_now.date %} to zero on {{ sapa_now.date|date:'j F' }}{% endif %}"></div>
+  <div class="axis"><span>Today</span>{% with end=sapa_now.line|last %}<span>{{ end.date|date:"j F" }}</span>{% endwith %}</div>
+</section>
+{% endif %}
 
-    // 2. Render Smooth Curved Trend Chart with Glowing Gradients & Dark Tooltip
-    renderSmoothCurvedTrendChart(monthsTrend);
+<div class="sec two">
+  <section>
+    <h2>{% if safe_to_spend_today %}You can spend {{ safe_to_spend_today|round_naira }} today{% elif budgets_left %}Your budgets are finished{% else %}Give your money limits{% endif %}</h2>
+    {% if budgets_left %}
+    <ul class="rows">{% for b in budgets_left|slice:":5" %}<li><a class="r" href="{% url 'budget_list' %}"><div><strong>{{ b.category.name }}</strong><small>{% if b.is_over_limit %}Over by {{ b.overage|round_naira }}{% elif b.finish %}Finishes on {{ b.finish|date:"j M" }} at this pace{% else %}{{ b.left_percent }}% left{% endif %}</small></div><span class="amt2">{{ b.left|round_naira }}</span></a></li>{% endfor %}</ul>
+    {% else %}<p class="none">Set a budget for food or transport and this will tell you a safe amount for each day.</p><a class="btn" href="{% url 'budget_create' %}">Set a budget</a>{% endif %}
+  </section>
+  <section>
+    <h2>Latest</h2>
+    {% if recent_transactions %}
+    <ul class="rows">{% for tx in recent_transactions|slice:":5" %}<li><a class="r" href="{% url 'transaction_list' %}"><div><strong>{{ tx.title }}</strong><small>{{ tx.date|date:"D j M" }}</small></div><span class="amt2{% if tx.type == 'INCOME' %} in-money{% endif %}">{{ tx|flow }}</span></a></li>{% endfor %}</ul>
+    {% else %}<p class="none">Nothing yet. Type your first one at the top of this page.</p>{% endif %}
+  </section>
+</div>
 
-    function renderCategoryDonut(data) {
-        const container = document.getElementById('donut-chart-container');
-        const legend = document.getElementById('donut-legend');
-        document.getElementById('donut-skeleton')?.remove();
-        if (!container || !data.length) return;
-
-        const size = 192;
-        const cx = size / 2;
-        const cy = size / 2;
-        const radius = 72;
-        const strokeWidth = 22;
-        const total = data.reduce((acc, d) => acc + d.value, 0) || 1;
-        
-        let currentAngle = 0;
-        let svg = `<svg width="100%" height="100%" viewBox="0 0 ${size} ${size}">
-            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="11" fill="currentColor" class="text-slate-400 font-medium">Monthly Total</text>
-            <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="15" fill="currentColor" class="text-slate-900 dark:text-white font-bold currency-val hide-amount">₦${Math.round(total).toLocaleString()}</text>
-            <g class="transform -rotate-90 origin-center">
-        `;
-
-        let legendHTML = '';
-
-        data.forEach((d) => {
-            const fraction = d.value / total;
-            const angle = fraction * Math.PI * 2;
-            const dasharray = radius * 2 * Math.PI;
-            const dashoffset = dasharray - (fraction * dasharray);
-            const percentage = Math.round(fraction * 100);
-
-            svg += `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="transparent" stroke="${d.color}" stroke-width="${strokeWidth}" stroke-dasharray="${dasharray}" stroke-dashoffset="${dashoffset}" class="hover:opacity-80 transition-opacity cursor-pointer" style="transform-origin: ${cx}px ${cy}px; transform: rotate(${currentAngle}rad);"></circle>`;
-
-            legendHTML += `
-                <div class="flex items-center justify-between text-xs p-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${d.color}"></span>
-                        <span class="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[100px]">${d.icon || ''} ${d.label}</span>
-                    </div>
-                    <div class="flex items-center gap-2 font-bold tabular-nums">
-                        <span class="text-slate-900 dark:text-white currency-val hide-amount">₦${Math.round(d.value).toLocaleString()}</span>
-                        <span class="text-slate-400 font-normal text-[11px] w-7 text-right">${percentage}%</span>
-                    </div>
-                </div>
-            `;
-
-            currentAngle += angle;
-        });
-
-        svg += `</g></svg>`;
-        container.innerHTML = svg;
-        if (legend) legend.innerHTML = legendHTML;
-    }
-
-    function renderSmoothCurvedTrendChart(data) {
-        const container = document.getElementById('trend-curved-chart-wrapper');
-        const tooltip = document.getElementById('trend-dark-tooltip');
-        if (!container || !data || !data.length) return;
-
-        const width = 500;
-        const height = 180;
-        const padX = 35;
-        const padTop = 20;
-        const padBottom = 30;
-
-        const maxVal = Math.max(...data.map(d => Math.max(d.income, d.expense, 10000))) * 1.15;
-        const usableWidth = width - (padX * 2);
-        const usableHeight = height - padTop - padBottom;
-        const stepX = usableWidth / (data.length - 1);
-
-        // Compute points for Income and Expense
-        const incPoints = data.map((d, i) => ({
-            x: padX + (i * stepX),
-            y: padTop + usableHeight - ((d.income / maxVal) * usableHeight),
-            data: d
-        }));
-
-        const expPoints = data.map((d, i) => ({
-            x: padX + (i * stepX),
-            y: padTop + usableHeight - ((d.expense / maxVal) * usableHeight),
-            data: d
-        }));
-
-        // Helper for smooth Bezier spline path
-        function getSmoothPath(pts) {
-            if (pts.length === 0) return '';
-            let d = `M ${pts[0].x},${pts[0].y}`;
-            for (let i = 0; i < pts.length - 1; i++) {
-                const p0 = pts[i];
-                const p1 = pts[i + 1];
-                const cp1x = p0.x + (p1.x - p0.x) / 2;
-                const cp1y = p0.y;
-                const cp2x = p0.x + (p1.x - p0.x) / 2;
-                const cp2y = p1.y;
-                d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p1.x},${p1.y}`;
-            }
-            return d;
-        }
-
-        const incLine = getSmoothPath(incPoints);
-        const expLine = getSmoothPath(expPoints);
-
-        const incArea = `${incLine} L ${incPoints[incPoints.length - 1].x},${padTop + usableHeight} L ${incPoints[0].x},${padTop + usableHeight} Z`;
-        const expArea = `${expLine} L ${expPoints[expPoints.length - 1].x},${padTop + usableHeight} L ${expPoints[0].x},${padTop + usableHeight} Z`;
-
-        let svg = `
-            <svg class="w-full h-full" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
-                <defs>
-                    {# Emerald Area Gradient #}
-                    <linearGradient id="trendInflowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#10b981" stop-opacity="0.35"/>
-                        <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
-                    </linearGradient>
-
-                    {# Rose Area Gradient #}
-                    <linearGradient id="trendOutflowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.25"/>
-                        <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.0"/>
-                    </linearGradient>
-
-                    {# Glowing Filters #}
-                    <filter id="emeraldGlow" x="-20%" y="-20%" width="140%" height="140%">
-                        <feGaussianBlur stdDeviation="2.5" result="blur" />
-                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                    </filter>
-                    <filter id="roseGlow" x="-20%" y="-20%" width="140%" height="140%">
-                        <feGaussianBlur stdDeviation="2.5" result="blur" />
-                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                    </filter>
-                </defs>
-
-                {# Subtle Grid Lines #}
-                <line x1="${padX}" y1="${padTop + usableHeight}" x2="${width - padX}" y2="${padTop + usableHeight}" stroke="currentColor" class="text-slate-800" stroke-width="1"/>
-                <line x1="${padX}" y1="${padTop + usableHeight * 0.5}" x2="${width - padX}" y2="${padTop + usableHeight * 0.5}" stroke="currentColor" class="text-slate-800/60" stroke-width="1" stroke-dasharray="4 4"/>
-
-                {# Area Fills #}
-                <path d="${incArea}" fill="url(#trendInflowGrad)"/>
-                <path d="${expArea}" fill="url(#trendOutflowGrad)"/>
-
-                {# Glowing Lines #}
-                <path d="${incLine}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" filter="url(#emeraldGlow)"/>
-                <path d="${expLine}" fill="none" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round" filter="url(#roseGlow)"/>
-
-                {# Interactive Nodes & Labels #}
-        `;
-
-        data.forEach((d, i) => {
-            const ip = incPoints[i];
-            const ep = expPoints[i];
-
-            svg += `
-                {# Month X-Label #}
-                <text x="${ip.x}" y="${height - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" class="text-slate-400 font-sans">${d.label}</text>
-
-                {# Emerald Node #}
-                <circle cx="${ip.x}" cy="${ip.y}" r="4" fill="#10b981" stroke="#0f172a" stroke-width="2" class="cursor-pointer hover:r-6 transition-all"/>
-
-                {# Rose Node #}
-                <circle cx="${ep.x}" cy="${ep.y}" r="4" fill="#f43f5e" stroke="#0f172a" stroke-width="2" class="cursor-pointer hover:r-6 transition-all"/>
-
-                {# Interactive Vertical Hover Target Bar #}
-                <rect x="${ip.x - (stepX / 2)}" y="${padTop}" width="${stepX}" height="${usableHeight}" fill="transparent"
-                      class="cursor-pointer"
-                      onmouseenter="showTrendTooltip(event, '${d.label}', ${d.income}, ${d.expense})"
-                      onmousemove="moveTrendTooltip(event)"
-                      onmouseleave="hideTrendTooltip()"/>
-            `;
-        });
-
-        svg += `</svg>`;
-        container.innerHTML = svg;
-    }
-
-    window.showTrendTooltip = function (e, month, income, expense) {
-        const tooltip = document.getElementById('trend-dark-tooltip');
-        if (!tooltip) return;
-
-        document.getElementById('tooltip-month-label').textContent = `${month} Performance`;
-        document.getElementById('tooltip-income-val').textContent = `+₦${Math.round(income).toLocaleString()}`;
-        document.getElementById('tooltip-expense-val').textContent = `-₦${Math.round(expense).toLocaleString()}`;
-        
-        const net = income - expense;
-        const netEl = document.getElementById('tooltip-net-val');
-        netEl.textContent = (net >= 0 ? '+₦' : '-₦') + Math.abs(Math.round(net)).toLocaleString();
-        netEl.className = net >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
-
-        tooltip.classList.remove('hidden');
-        moveTrendTooltip(e);
-    };
-
-    window.moveTrendTooltip = function (e) {
-        const tooltip = document.getElementById('trend-dark-tooltip');
-        const wrapper = document.getElementById('trend-curved-chart-wrapper');
-        if (!tooltip || !wrapper) return;
-
-        const rect = wrapper.getBoundingClientRect();
-        const x = e.clientX - rect.left + 15;
-        const y = e.clientY - rect.top - 70;
-
-        tooltip.style.left = `${Math.max(10, Math.min(rect.width - 180, x))}px`;
-        tooltip.style.top = `${Math.max(5, y)}px`;
-    };
-
-    window.hideTrendTooltip = function () {
-        document.getElementById('trend-dark-tooltip')?.classList.add('hidden');
-    };
-});
-</script>
+<section class="sec">
+  <h2>{% if recurring_bills %}Coming up{% else %}Bills change the date{% endif %}</h2>
+  {% if recurring_bills %}
+  <ul class="rows">{% for b in recurring_bills %}<li><a class="r" href="{% url 'recurring_list' %}"><div><strong>{{ b.title }}</strong><small>{{ b.next_due_date|date:"l j F" }}</small></div><span class="amt2{% if b.type == 'INCOME' %} in-money{% endif %}">{{ b|flow }}</span></a></li>{% endfor %}</ul>
+  {% else %}<p class="none">Add your rent, data or salary once, and the forecast will count each one on the day it comes.</p><a class="btn" href="{% url 'recurring_create' %}">Add a bill or salary</a>{% endif %}
+</section>
+<script type="application/json" id="line">{{ line_json|safe }}</script>
 {% endblock %}

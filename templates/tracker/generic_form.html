@@ -1,41 +1,24 @@
-﻿{% extends 'base.html' %}
-{% load static %}
-
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} | SpendWise{% endblock %}
+{% block hero %}<div class="in"><h1 class="big">{{ page_title }}</h1>{% if page_hint %}<p class="sub">{{ page_hint }}</p>{% endif %}</div>{% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-    <div class="bg-white dark:bg-slate-800 shadow rounded-lg p-6 backdrop-blur-xl">
-        <h2 class="text-2xl font-bold leading-7 text-gray-900 dark:text-white sm:text-3xl mb-6">
-            {% if object %}Update{% else %}Create{% endif %}
-        </h2>
-        <form method="post" enctype="multipart/form-data" class="space-y-6">
-            {% csrf_token %}
-            
-            {% for field in form %}
-            <div>
-                <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    {{ field.label }}
-                </label>
-                <div class="mt-1">
-                    {{ field }}
-                </div>
-                {% if field.help_text %}
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ field.help_text }}</p>
-                {% endif %}
-                {% if field.errors %}
-                    <p class="mt-2 text-sm text-rose-600 dark:text-rose-400">{{ field.errors.0 }}</p>
-                {% endif %}
-            </div>
-            {% endfor %}
-            
-            <div class="flex justify-end space-x-3 mt-8">
-                <a href="javascript:history.back()" class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 shadow-sm text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-700 hover:bg-gray-50 dark:hover:bg-slate-600">
-                    Cancel
-                </a>
-                <button type="submit" class="inline-flex items-center justify-center rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700">
-                    Save
-                </button>
-            </div>
-        </form>
+<section class="sec">
+  <form class="form" method="post" enctype="multipart/form-data" data-model>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="box wrong" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+    <div class="field">
+      {% if field.name == 'type' and kinds %}
+      <span class="lab">{{ field.label }}</span><div class="kinds">{% for v, name in kinds %}<label><input type="radio" name="type" value="{{ v }}"{% if field.value == v or not field.value and v == 'EXPENSE' %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}</div>
+      {% elif field.field.widget.input_type == 'checkbox' %}<label>{{ field }}{{ field.label }}</label>
+      {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {% if field.errors %}<div class="wrong" role="alert">{{ field.errors }}</div>{% endif %}
     </div>
-</div>
+    {% endfor %}
+    <p class="box" id="spent-hint" hidden></p>
+    <div class="acts"><button class="btn fill">Save</button><a class="btn" href="{{ back }}">Cancel</a>{% if delete_url %}<a class="btn bad" href="{{ delete_url }}">Delete</a>{% endif %}</div>
+  </form>
+</section>
+{{ category_types|json_script:"category-types" }}
+{% if category_spend_json %}<script type="application/json" id="category-spend">{{ category_spend_json|safe }}</script>{% endif %}
 {% endblock %}

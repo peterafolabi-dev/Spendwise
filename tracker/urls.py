@@ -50,6 +50,13 @@ urlpatterns = [
     path('recurring/<int:pk>/update/', views.RecurringUpdateView.as_view(), name='recurring_update'),
     path('recurring/<int:pk>/delete/', views.RecurringDeleteView.as_view(), name='recurring_delete'),
     
+    path('recurring/<int:pk>/pay/', views.recurring_pay, name='recurring_pay'),
+    path('demo/', views.try_demo, name='try_demo'),
+    path('say/', views.say, name='say'),
+    path('say/undo/', views.say_undo, name='say_undo'),
+    path('what-if/', views.what_if, name='what_if'),
+    path('story/', views.story_view, name='story'),
+
     path('reports/', views.reports_view, name='reports'),
     path('export/csv/', views.export_csv, name='export_csv'),
     path('export/json/', views.export_json, name='export_json'),

@@ -1,393 +1,91 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
+{% load static money %}<!DOCTYPE html>
+<html lang="en" style="--mood:{{ sapa.colour }};--wide:{{ sapa.width }}%">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}SpendWise — Smart Financial Tracker{% endblock %}</title>
-    
-    <!-- PWA -->
-    <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
-    <meta name="theme-color" content="#059669">
-    
-    <!-- CSS -->
-    <link rel="stylesheet" href="{% static 'css/output.css' %}">
-    <link rel="stylesheet" href="{% static 'css/animations.css' %}">
-    
-    <!-- Prevent Dark Mode & Privacy Mode Flash -->
-    <script>
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
-        if (localStorage.getItem('spendwise_privacy') === 'true') {
-            document.documentElement.classList.add('privacy-mode', 'privacy-active');
-        }
-    </script>
-    <style>
-        .privacy-mode .currency-val, .privacy-active .currency-val,
-        .privacy-mode .hide-amount, .privacy-active .hide-amount {
-            filter: blur(8px) !important;
-            user-select: none !important;
-            transition: filter 0.2s ease !important;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}SpendWise{% endblock %}</title>
+<link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+<link rel="icon" href="{% static 'icon-192x192.png' %}">
+<meta name="theme-color" content="#c9f06b">
+<link rel="preload" href="{% static 'fonts/anybody.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{% static 'css/sapa.css' %}">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<script>try{if(localStorage.theme==='dark')document.documentElement.classList.add('dark');if(localStorage.spendwise_privacy==='true')document.documentElement.classList.add('hide')}catch(e){}</script>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden transition-colors duration-200">
-
-    <!-- Navbar -->
-    <nav class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-sm border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center">
-                <!-- Brand & Links -->
-                <div class="flex items-center gap-6">
-                    <a href="/" class="flex items-center gap-2.5 text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                        <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-black text-sm shadow-md shadow-emerald-500/20">₦</span>
-                        <span>SpendWise</span>
-                    </a>
-
-                    {% if user.is_authenticated %}
-                    <div class="hidden md:flex items-center gap-1">
-                        <a href="{% url 'dashboard' %}" class="px-3 py-1.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'dashboard' %}text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 font-semibold{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors">Dashboard</a>
-                        <a href="{% url 'transaction_list' %}" class="px-3 py-1.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'transaction_list' %}text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 font-semibold{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors">Transactions</a>
-                        <a href="{% url 'account_list' %}" class="px-3 py-1.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'account_list' %}text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 font-semibold{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors">Accounts</a>
-                        <a href="{% url 'budget_list' %}" class="px-3 py-1.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'budget_list' %}text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 font-semibold{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors">Budgets</a>
-                        <a href="{% url 'reports' %}" class="px-3 py-1.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'reports' %}text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 font-semibold{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors">Reports</a>
-                    </div>
-                    {% endif %}
-                </div>
-                
-                <!-- Action Tools & Menu -->
-                <div class="flex items-center gap-2 sm:gap-4">
-                    {% if user.is_authenticated %}
-                    <!-- Global Command Palette Search Bar Trigger -->
-                    <button onclick="openCommandPalette()" type="button" class="hidden sm:flex items-center gap-2 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 rounded-xl transition-all" title="Press Ctrl+K or Cmd+K to search">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        <span>Search or Jump…</span>
-                        <kbd class="ml-1 font-mono text-[10px] bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 shadow-2xs">⌘K</kbd>
-                    </button>
-
-                    <!-- Privacy Mode Toggle -->
-                    <button id="privacy-toggle-btn" onclick="togglePrivacyMode()" type="button" class="p-2 rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Privacy Mode (Hide Balances)">
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                    </button>
-
-                    <!-- AI Copilot Shortcut -->
-                    <button onclick="openCopilotModal()" type="button" class="p-2 rounded-xl text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Ask the SpendWise Money Coach">
-                        <span class="text-base">🤖</span>
-                    </button>
-                    {% else %}
-                    <!-- Public Marketing Links -->
-                    <div class="hidden md:flex items-center gap-6 mr-2">
-                        <a href="/#how-it-works" class="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">How It Works</a>
-                        <a href="/#features" class="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Features</a>
-                        <a href="/#runway" class="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Predictive Runway</a>
-                        <a href="/#security" class="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Security</a>
-                    </div>
-                    {% endif %}
-
-                    <!-- Dark Mode Toggle (Pill Switch) -->
-                    <button id="theme-toggle" type="button" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-200 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors" aria-label="Toggle Dark Mode">
-                        <span id="theme-toggle-slider" class="inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform translate-x-1 dark:translate-x-6"></span>
-                    </button>
-                    
-                    <!-- Avatar Menu or Auth Buttons -->
-                    {% if user.is_authenticated %}
-                    <div class="relative ml-1">
-                        <button type="button" id="user-menu-button" class="flex text-sm bg-slate-800 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500" aria-expanded="false" aria-haspopup="true">
-                            <span class="sr-only">Open user menu</span>
-                            <div class="h-8 w-8 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-sm">
-                                {{ user.username|make_list|first|upper }}
-                            </div>
-                        </button>
-                        
-                        <div id="user-menu" class="hidden origin-top-right absolute right-0 mt-2 w-52 rounded-2xl shadow-xl py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 ring-1 ring-black/5 focus:outline-none animate-scale-in z-50" role="menu">
-                            <div class="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                                <p class="text-xs text-slate-400">Signed in as</p>
-                                <p class="text-sm font-bold text-slate-900 dark:text-white truncate">@{{ user.username }}</p>
-                            </div>
-                            <a href="{% url 'dashboard' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">📊 Dashboard</a>
-                            <a href="{% url 'transaction_list' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">💳 Transactions</a>
-                            <a href="{% url 'account_list' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">🏦 Accounts</a>
-                            <a href="{% url 'budget_list' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">🎯 Budgets</a>
-                            <a href="{% url 'savings_list' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">🏆 Savings Goals</a>
-                            <a href="{% url 'recurring_list' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">🔄 Recurring Bills</a>
-                            <a href="{% url 'reports' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">📈 Reports & Tax</a>
-                            <a href="{% url 'profile' %}" class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">⚙️ Settings</a>
-                            <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
-                            <form method="post" action="{% url 'logout' %}">
-                                {% csrf_token %}
-                                <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">Sign out</button>
-                            </form>
-                        </div>
-                    </div>
-                    {% else %}
-                    {% if not request.resolver_match.url_name == 'login' %}
-                    <a href="{% url 'login' %}" class="text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors px-2 py-1">Log in</a>
-                    {% endif %}
-                    {% if not request.resolver_match.url_name == 'signup' %}
-                    <a href="{% url 'signup' %}" class="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all active:scale-[0.98]">Sign up</a>
-                    {% endif %}
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+<body class="wise {% block body %}{% endblock %}">
+{% block page %}{% with here=request.resolver_match.url_name %}
+<div class="hero">
+  <header class="bar">
+    <a class="brand" href="/">SpendWise</a>
+    {% if user.is_authenticated %}
+    <nav aria-label="Main">
+      <a href="{% url 'dashboard' %}"{% if here == 'dashboard' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{% url 'transaction_list' %}"{% if here == 'transaction_list' %} aria-current="page"{% endif %}>Money</a>
+      <a href="{% url 'budget_list' %}"{% if here == 'budget_list' %} aria-current="page"{% endif %}>Budgets</a>
+      <a href="{% url 'recurring_list' %}"{% if here == 'recurring_list' %} aria-current="page"{% endif %}>Bills</a>
+      <a href="{% url 'savings_list' %}"{% if here == 'savings_list' %} aria-current="page"{% endif %}>Goals</a>
+      <a href="{% url 'reports' %}"{% if here == 'reports' %} aria-current="page"{% endif %}>Reports</a>
     </nav>
-
-    <!-- Main Content -->
-    <main class="flex-grow flex flex-col">
-        {% block content %}{% endblock %}
-    </main>
-
-    <!-- Executive-Grade Status Footer (Only shown on non-auth pages) -->
-    {% if not request.resolver_match.url_name == 'login' and not request.resolver_match.url_name == 'signup' %}
-    <footer class="border-t border-slate-800/80 bg-slate-950/60 py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 w-full transition-colors mt-auto">
-        <div class="flex items-center gap-2">
-            <span>&copy; {% now "Y" %} SpendWise. Your records are stored on our server under your account.</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-4 sm:gap-6">
-            <a href="{% url 'profile' %}" class="hover:text-slate-300 transition-colors">Privacy & Security</a>
-            <button type="button" onclick="openShortcutsModal()" class="hover:text-slate-300 transition-colors">Keyboard Shortcuts (?)</button>
-            <a href="{% url 'reports' %}" class="hover:text-slate-300 transition-colors">Reports</a>
-        </div>
-    </footer>
+    <button class="ico" type="button" data-hide aria-label="Hide or show amounts"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="ico" type="button" data-open="coach" aria-label="Ask the money coach"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></button>
+    <button class="ico only-wide" type="button" data-open="more" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="btn fill say-btn" type="button" data-open="saybox">Add</button>
+    {% else %}
+    <a class="btn" style="border-color:transparent" href="{% url 'login' %}">Log in</a><a class="btn fill" href="{% url 'signup' %}">Sign up</a>
     {% endif %}
+  </header>
+  {% block hero %}{% endblock %}
+</div>
+<main>{% block content %}{% endblock %}</main>
+{% endwith %}{% endblock %}
 
-    <!-- ══════════════════════════════════════════════════════════════════════
-         GLOBAL FLOATING POWER TOOLS & MODALS
-         ══════════════════════════════════════════════════════════════════════ -->
+{% if user.is_authenticated %}{% block tools %}
+<nav class="tabs" aria-label="Main">
+  {% with here=request.resolver_match.url_name %}
+  <a href="{% url 'dashboard' %}"{% if here == 'dashboard' %} aria-current="page"{% endif %}><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
+  <a href="{% url 'transaction_list' %}"{% if here == 'transaction_list' %} aria-current="page"{% endif %}><svg class="i" viewBox="0 0 24 24"><path d="M2 6h20v12H2z"/><circle cx="12" cy="12" r="3"/></svg>Money</a>
+  <button class="plus" type="button" data-open="saybox" aria-label="Add money in or out"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="{% url 'budget_list' %}"{% if here == 'budget_list' %} aria-current="page"{% endif %}><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM6 12h12"/></svg>Budgets</a>
+  <button type="button" data-open="more"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
+  {% endwith %}
+</nav>
 
-    <!-- 1. GLOBAL COMMAND PALETTE (CMD+K) -->
-    <div id="cmd-palette-modal" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/70 backdrop-blur-md animate-fade-in-up">
-        <div class="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onclick="event.stopPropagation()">
-            <div class="flex items-center px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                <svg class="w-5 h-5 text-slate-400 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input id="cmd-palette-input" type="text" placeholder="Type a command or jump to screen (e.g. 'Transactions', 'Split bill', 'USD')…" class="w-full bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none border-none ring-0">
-                <span class="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded">ESC</span>
-            </div>
-            <div id="cmd-palette-results" class="max-h-80 overflow-y-auto p-2 space-y-1">
-                <!-- Dynamically populated -->
-            </div>
-        </div>
-    </div>
+<dialog id="saybox" aria-labelledby="saybox-title">
+  <button class="ico x" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2 id="saybox-title">What did you spend?</h2>
+  {% include 'tracker/_say.html' with box='dialog' %}
+  <p class="small">Need a receipt or more detail? <a href="{% url 'transaction_create' %}">Use the full form</a></p>
+</dialog>
 
-    <!-- 2. AI FINANCIAL COPILOT MODAL -->
-    <div id="copilot-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md">
-        <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col h-[560px] overflow-hidden" onclick="event.stopPropagation()">
-            <!-- Copilot Header -->
-            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-emerald-500/5">
-                <div class="flex items-center gap-3">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-base shadow-sm">🤖</span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">SpendWise Money Coach</h3>
-                        <p class="text-xs text-slate-400">Groq AI · uses your financial snapshot to personalize replies</p>
-                    </div>
-                </div>
-                <button onclick="closeCopilotModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">✕</button>
-            </div>
-            <!-- Messages Box -->
-            <div id="copilot-chat-messages" class="flex-1 overflow-y-auto p-5 space-y-3">
-                <div class="flex items-start gap-2.5">
-                    <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center text-sm shrink-0">🤖</div>
-                    <div id="copilot-greeting" class="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-2xl rounded-tl-none px-4 py-3 text-sm max-w-[85%] shadow-sm border border-slate-200/50 dark:border-slate-700/50 leading-relaxed whitespace-pre-line">
-                        Loading your recorded spending snapshot…
-                    </div>
-                </div>
-                <p class="px-5 pb-2 text-[11px] text-slate-400">Your balance, monthly spending, budget totals, and top category are sent to Groq to answer. Don’t share passwords or banking credentials.</p>
-            </div>
-            <!-- Quick Chips -->
-            <div class="px-5 py-2 flex items-center gap-2 overflow-x-auto border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 text-xs">
-                <button onclick="sendCopilotQuery('How much did I spend on groceries?')" class="whitespace-nowrap px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-500 transition-colors">🛒 Top spending?</button>
-                <button onclick="sendCopilotQuery('How much budget do I have left?')" class="whitespace-nowrap px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-500 transition-colors">🎯 Budget left?</button>
-                <button onclick="sendCopilotQuery('How can I save ₦20,000 for 3 months?')" class="whitespace-nowrap px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-500 transition-colors">💡 Savings plan</button>
-            </div>
-            <!-- Input Area -->
-            <div class="p-3 border-t border-slate-100 dark:border-slate-800 flex gap-2">
-                <input id="copilot-input" type="text" placeholder="Ask anything about your money…" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" onkeydown="if(event.key==='Enter') sendCopilotQuery()">
-                <button onclick="sendCopilotQuery()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold text-sm transition-all shadow-md shadow-emerald-500/20">Send</button>
-            </div>
-        </div>
-    </div>
+<dialog id="coach" aria-labelledby="coach-title">
+  <button class="ico x" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2 id="coach-title">Money coach</h2>
+  <div class="chat" id="chat" aria-live="polite"><p id="hello">Reading your records…</p></div>
+  <form class="send" id="ask"><input name="q" maxlength="500" autocomplete="off" aria-label="Your question" placeholder="Can I afford a ₦60,000 phone?"><button class="btn fill">Ask</button></form>
+  <p class="small">An AI made by Groq answers. It is sent your balance, this month’s spending, what is left in your budgets and your top category. It can be wrong. Never type a password here.</p>
+</dialog>
 
-    <!-- 3. BILL SPLITTING & SHARED EXPENSES MODAL -->
-    <div id="bill-splitter-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md">
-        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between mb-5">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">🧾</span>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Bill Splitter & Shared Expenses</h3>
-                </div>
-                <button onclick="closeBillSplitter()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">✕</button>
-            </div>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Total Bill (₦)</label>
-                    <input id="split-total-bill" type="number" value="18000" oninput="recalculateBillSplit()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-slate-900 dark:text-white font-bold">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tip / Service %</label>
-                        <input id="split-tip-pct" type="number" value="5" oninput="recalculateBillSplit()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">People Splitting</label>
-                        <input id="split-people-count" type="number" value="4" min="1" oninput="recalculateBillSplit()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white font-bold">
-                    </div>
-                </div>
-                <div class="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 rounded-2xl p-4 text-center">
-                    <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Each Person Owes</p>
-                    <p id="split-result-amount" class="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦4,725.00</p>
-                    <p class="text-xs text-slate-400 mt-1">Total with tip: <span id="split-grand-total" class="font-semibold text-slate-700 dark:text-slate-300">₦18,900.00</span></p>
-                </div>
-                <div class="flex gap-2">
-                    <button onclick="copyBillSplit()" class="flex-1 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold transition-all">📋 Copy Split Summary</button>
-                    <button onclick="closeBillSplitter()" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-400">Done</button>
-                </div>
-            </div>
-        </div>
-    </div>
+<dialog id="more" aria-label="Menu">
+  <button class="ico x" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2>{{ user.first_name|default:user.username }}</h2>
+  <div class="menu">
+    <a href="{% url 'account_list' %}">Accounts</a>
+    <a href="{% url 'recurring_list' %}">Bills</a>
+    <a href="{% url 'savings_list' %}">Goals</a>
+    <a href="{% url 'reports' %}">Reports</a>
+    <a href="{% url 'story' %}">Your month as a story</a>
+    <a href="{% url 'category_list' %}">Categories</a>
+    <a href="{% url 'profile' %}">Settings</a>
+    <button type="button" data-dark>Dark or light</button>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
+  </div>
+</dialog>
+{% endblock %}{% endif %}
 
-    <!-- 4. RECEIPT SCANNER & OCR MODAL -->
-    <div id="receipt-scanner-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md">
-        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 text-center" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">📸</span>
-                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Receipt attachment</h3>
-                </div>
-                <button onclick="closeReceiptScanner()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">✕</button>
-            </div>
-            <div class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6">
-                <div class="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto mb-3 text-xl">📄</div>
-                <p class="text-sm font-semibold text-slate-900 dark:text-white">Automatic receipt scanning is not available yet</p>
-                <p class="text-xs text-slate-400 mt-1">Create a transaction and attach a receipt image there. No receipt values will be guessed.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- 5. KEYBOARD SHORTCUTS MODAL (?) -->
-    <div id="shortcuts-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md" onclick="closeShortcutsModal()">
-        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 text-slate-900 dark:text-slate-100" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-xl">⌨️</span>
-                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Keyboard Shortcuts</h3>
-                </div>
-                <button type="button" onclick="closeShortcutsModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg">✕</button>
-            </div>
-            <div class="space-y-3 text-xs text-slate-700 dark:text-slate-300">
-                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
-                    <span class="text-slate-600 dark:text-slate-400">Global Command Palette</span>
-                    <div class="flex gap-1">
-                        <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">⌘</kbd>
-                        <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">K</kbd>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
-                    <span class="text-slate-600 dark:text-slate-400">Toggle Privacy Mode (Blur balances)</span>
-                    <div class="flex gap-1">
-                        <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">Ctrl</kbd>
-                        <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">P</kbd>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
-                    <span class="text-slate-600 dark:text-slate-400">New Transaction</span>
-                    <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">N</kbd>
-                </div>
-                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
-                    <span class="text-slate-600 dark:text-slate-400">Show Keyboard Shortcuts</span>
-                    <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">?</kbd>
-                </div>
-                <div class="flex items-center justify-between py-1.5">
-                    <span class="text-slate-600 dark:text-slate-400">Close Any Modal / Drawer</span>
-                    <kbd class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-white">ESC</kbd>
-                </div>
-            </div>
-            <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                <button type="button" onclick="closeShortcutsModal()" class="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold transition-all">Got it</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Confetti Canvas -->
-    <canvas id="confetti-canvas"></canvas>
-    {% if messages %}
-    <div id="django-messages" class="hidden" aria-hidden="true">
-        {% for message in messages %}
-        <span data-toast-message>{{ message }}</span>
-        {% endfor %}
-    </div>
-    {% endif %}
-
-    <!-- Global App Engine Scripts -->
-    <script>
-        // Keyboard Shortcuts Modal Handlers
-        window.openShortcutsModal = function() {
-            const modal = document.getElementById('shortcuts-modal');
-            if (modal) modal.classList.remove('hidden');
-        };
-        window.closeShortcutsModal = function() {
-            const modal = document.getElementById('shortcuts-modal');
-            if (modal) modal.classList.add('hidden');
-        };
-        document.addEventListener('keydown', function(e) {
-            if (e.key === '?' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-                e.preventDefault();
-                window.openShortcutsModal();
-            }
-        });
-        // PWA Service Worker
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/static/sw.js');
-            });
-        }
-
-        // Dark Mode Toggle
-        const themeToggleBtn = document.getElementById('theme-toggle');
-        themeToggleBtn?.addEventListener('click', function() {
-            if (document.documentElement.classList.contains('dark')) {
-                document.documentElement.classList.remove('dark');
-                localStorage.setItem('theme', 'light');
-            } else {
-                document.documentElement.classList.add('dark');
-                localStorage.setItem('theme', 'dark');
-            }
-        });
-
-        // User Menu Toggle
-        const userMenuBtn = document.getElementById('user-menu-button');
-        const userMenu = document.getElementById('user-menu');
-        if (userMenuBtn && userMenu) {
-            userMenuBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                userMenu.classList.toggle('hidden');
-                let expanded = userMenuBtn.getAttribute('aria-expanded') === 'true';
-                userMenuBtn.setAttribute('aria-expanded', !expanded);
-            });
-            document.addEventListener('click', (e) => {
-                if (!userMenuBtn.contains(e.target) && !userMenu.contains(e.target)) {
-                    userMenu.classList.add('hidden');
-                    userMenuBtn.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
-    </script>
-    
-    <script src="{% static 'js/typewriter.js' %}"></script>
-    <script src="{% static 'js/animations.js' %}"></script>
-    <script src="{% static 'js/spendwise-features.js' %}"></script>
-    {% if messages %}
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const notices = Array.from(document.querySelectorAll('[data-toast-message]'));
-            notices.forEach((notice, index) => {
-                window.setTimeout(() => window.showToast(notice.textContent.trim()), index * 3200);
-            });
-        });
-    </script>
-    {% endif %}
-    {% block extra_js %}{% endblock %}
+<div id="toast" role="status" hidden></div>
+{% for message in messages %}<span hidden data-toast-message>{{ message }}</span>{% endfor %}
+{% block scripts %}<script src="{% static 'js/pile.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>{% endblock %}
+{% block extra_js %}{% endblock %}
 </body>
 </html>

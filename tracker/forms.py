@@ -5,18 +5,24 @@ class AccountForm(forms.ModelForm):
     class Meta:
         model = Account
         fields = ['name', 'type', 'starting_balance']
+        labels = {'name': 'What do you call it?', 'type': 'What is it?', 'starting_balance': 'Money in it before your first record here (₦)'}
 
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
         fields = ['name', 'type', 'icon']
+        labels = {'type': 'Which way does the money go?', 'icon': 'Emoji (optional)'}
+        help_texts = {'icon': ''}
 
 class TransactionForm(forms.ModelForm):
     class Meta:
         model = Transaction
-        fields = ['account', 'amount', 'type', 'category', 'date', 'note', 'receipt']
+        fields = ['type', 'amount', 'note', 'category', 'account', 'date', 'receipt']
+        labels = {'type': 'Which way did it go?', 'amount': 'Amount (₦)', 'note': 'What was it?', 'receipt': 'Photo of the receipt (optional)'}
         widgets = {
-            'date': forms.DateInput(attrs={'type': 'date'}),
+            'date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'note': forms.TextInput(attrs={'maxlength': 200}),
+            'amount': forms.NumberInput(attrs={'inputmode': 'decimal', 'step': '0.01', 'min': '0.01'}),
         }
     
     def __init__(self, *args, **kwargs):
@@ -30,6 +36,7 @@ class BudgetForm(forms.ModelForm):
     class Meta:
         model = Budget
         fields = ['category', 'limit', 'alerts_enabled', 'alert_threshold']
+        labels = {'category': 'Budget for', 'limit': 'The most to spend in a month (₦)', 'alerts_enabled': 'Warn me before it finishes', 'alert_threshold': 'Warn me at'}
 
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
@@ -40,9 +47,12 @@ class BudgetForm(forms.ModelForm):
 class RecurringTransactionForm(forms.ModelForm):
     class Meta:
         model = RecurringTransaction
-        fields = ['account', 'amount', 'type', 'category', 'note', 'frequency', 'next_due_date']
+        fields = ['type', 'note', 'amount', 'frequency', 'next_due_date', 'category', 'account']
+        labels = {'type': 'Which way does it go?', 'amount': 'Amount (₦)', 'note': 'What is it?', 'frequency': 'How often?', 'next_due_date': 'Next date'}
         widgets = {
-            'next_due_date': forms.DateInput(attrs={'type': 'date'}),
+            'next_due_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'note': forms.TextInput(attrs={'maxlength': 200, 'placeholder': 'Rent, Netflix, salary'}),
+            'amount': forms.NumberInput(attrs={'inputmode': 'decimal', 'step': '0.01', 'min': '0.01'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -55,9 +65,11 @@ class RecurringTransactionForm(forms.ModelForm):
 class SavingsGoalForm(forms.ModelForm):
     class Meta:
         model = SavingsGoal
-        fields = ['account', 'name', 'target_amount', 'target_date']
+        fields = ['name', 'target_amount', 'target_date', 'account']
+        labels = {'name': 'What are you saving for?', 'target_amount': 'How much does it cost? (₦)', 'target_date': 'When do you want it?', 'account': 'Which account holds the savings?'}
+        help_texts = {'account': 'Whatever is in this account counts as saved.'}
         widgets = {
-            'target_date': forms.DateInput(attrs={'type': 'date'}),
+            'target_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
 
     def __init__(self, *args, **kwargs):

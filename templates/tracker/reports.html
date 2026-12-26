@@ -1,64 +1,37 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Reports — SpendWise{% endblock %}
-
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-in-up">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Reports</h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Deep-dive into your spending patterns over time.</p>
-        </div>
-        <a href="{% url 'export_csv' %}" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            Export CSV
-        </a>
-    </div>
-
-    {# ── Summary Cards ── #}
-    <div class="grid grid-cols-1 gap-5 sm:grid-cols-3 mb-8">
-        <div class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Total Income</p>
-            <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">₦{{ monthly_income|floatformat:2|default:"0.00" }}</p>
-        </div>
-        <div class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Total Expenses</p>
-            <p class="text-2xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">₦{{ monthly_expenses|floatformat:2|default:"0.00" }}</p>
-        </div>
-        <div class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Net Savings</p>
-            <p class="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">₦{{ net|floatformat:2|default:"0.00" }}</p>
-        </div>
-    </div>
-
-    {# ── Date Filter ── #}
-    <form method="GET" class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-4 mb-6 shadow-sm flex flex-col sm:flex-row gap-3">
-        <div class="flex-1">
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">From</label>
-            <input type="date" name="date_from" value="{{ request.GET.date_from }}"
-                   class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
-        </div>
-        <div class="flex-1">
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">To</label>
-            <input type="date" name="date_to" value="{{ request.GET.date_to }}"
-                   class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
-        </div>
-        <div class="flex items-end gap-2">
-            <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white transition-all">Apply</button>
-            <a href="{% url 'reports' %}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400 transition-all">Reset</a>
-        </div>
-    </form>
-
-    {# ── Chart Placeholder ── #}
-    <div class="bg-white dark:bg-slate-900/80 backdrop-blur-xl border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-        <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Income vs Expenses — 12 Months</h3>
-        <div id="reports-bar-container" class="relative min-h-[220px] w-full flex items-end justify-between border-b border-slate-100 dark:border-slate-800 px-2">
-            <div class="absolute inset-0 flex items-end justify-between px-4 pb-0 space-x-2 animate-pulse">
-                {% for i in "123456789012" %}<div class="flex-1 bg-slate-100 dark:bg-slate-800 rounded-t-md" style="height: {{ forloop.counter0|add:2 }}0%"></div>{% endfor %}
-            </div>
-        </div>
-        <p class="text-center text-xs text-slate-400 mt-3">Connect to live data — chart renders from transaction history</p>
-    </div>
+{% load money %}
+{% block title %}Reports | SpendWise{% endblock %}
+{% block hero %}
+<div class="in">
+  <div class="acts" style="margin:0 0 1rem;align-items:center"><a class="ico" href="?month={{ report.prev|date:'Y-m' }}" aria-label="{{ report.prev|date:'F Y' }}"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><b>{{ report.first|date:"F Y" }}</b>{% if report.next %}<a class="ico" href="?month={{ report.next|date:'Y-m' }}" aria-label="{{ report.next|date:'F Y' }}"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></a>{% endif %}</div>
+  <h1 class="big">{% if not report.count and not report.income %}No records{% elif report.kept_rate is None %}You spent {{ report.spent|round_naira }}{% elif report.kept_rate >= 0 %}You kept ₦{{ report.kept_rate }} of every ₦100{% else %}You spent more than you got{% endif %}</h1>
+  {% if report.count or report.income %}<p class="sub">{{ report.income|round_naira }} came in, {{ report.spent|round_naira }} went out.{% if report.change is not None %} {% if report.change > 0 %}Spending is {{ report.change }}% higher{% elif report.change < 0 %}Spending is {{ report.change|positive }}% lower{% else %}Spending is the same{% endif %} than {% if report.running %}the same days of {% endif %}{{ report.prev|date:"F" }}.{% endif %}</p>
+  <div class="acts"><a class="btn fill" href="{% url 'story' %}?month={{ report.first|date:'Y-m' }}">Watch it as a story</a></div>{% endif %}
 </div>
+{% endblock %}
+{% block content %}
+{% if report.count %}
+<div class="sec two">
+  <section>
+    <h2>What it went on</h2>
+    {% for c in report.categories %}<a class="cat" href="{% url 'transaction_list' %}?q={{ c.name|urlencode }}&amp;type=EXPENSE&amp;date_from={{ report.first|date:'Y-m-d' }}"><strong>{{ c.name }}</strong><strong>{{ c.total|round_naira }}</strong><span class="len"><i style="--w:{{ c.width|stringformat:'.1f' }}"></i></span><small class="small">{{ c.percent }}% of spending</small><small class="small">{% if c.had_before and c.change %}{% if c.change > 0 %}{{ c.change|round_naira }} more{% else %}{{ c.change|positive|round_naira }} less{% endif %} than {{ report.prev|date:"M" }}{% endif %}</small></a>{% endfor %}
+  </section>
+  <section>
+    <h2>Day by day</h2>
+    <div class="cal"><span class="d">Mo</span><span class="d">Tu</span><span class="d">We</span><span class="d">Th</span><span class="d">Fr</span><span class="d">Sa</span><span class="d">Su</span>
+    {% for c in report.cells %}{% if not c %}<span class="no"></span>{% elif c.future %}<span class="soon">{{ c.date.day }}</span>{% elif c.total %}<a class="{% if c.heat > 0.35 %}hot{% endif %}" style="--heat:{{ c.heat }}" href="{% url 'transaction_list' %}?date_from={{ c.date|date:'Y-m-d' }}&amp;date_to={{ c.date|date:'Y-m-d' }}" aria-label="{{ c.date|date:'j F' }}: {{ c.total|floatformat:0 }} naira">{{ c.date.day }}</a>{% else %}<span style="--heat:0">{{ c.date.day }}</span>{% endif %}{% endfor %}</div>
+    <p class="small" style="margin-top:1rem">Redder means you spent more. {{ report.top_day|date:"l j F" }} was the biggest at {{ report.top_day_total|round_naira }}.{% if report.quiet_days %} You spent nothing on {{ report.quiet_days }} day{{ report.quiet_days|pluralize }}.{% endif %}</p>
+  </section>
+</div>
+{% endif %}
+<section class="sec">
+  <h2>Twelve months</h2>
+  <p class="key"><span><i class="got"></i>In</span><span><i></i>Out</span></p>
+  <ul class="year">{% for b in bars %}<li><div title="{{ b.month|date:'F Y' }}: ₦{{ b.in|floatformat:0 }} in, ₦{{ b.out|floatformat:0 }} out"><i class="got" style="height:{{ b.in_height|stringformat:'.1f' }}%"></i><i style="height:{{ b.out_height|stringformat:'.1f' }}%"></i></div>{{ b.month|date:"M"|slice:":1" }}</li>{% endfor %}</ul>
+</section>
+{% if report.notes %}
+<section class="sec"><h2>Biggest names</h2>
+  <ul class="rows">{% for name, sum in report.notes %}<li><a class="r" href="{% url 'transaction_list' %}?q={{ name|urlencode }}"><div><strong>{{ name }}</strong></div><span class="amt2">{{ sum|round_naira }}</span></a></li>{% endfor %}</ul></section>
+{% endif %}
+<section class="sec"><h2>Take it with you</h2><div class="acts" style="margin-top:0"><a class="btn" href="{% url 'export_csv' %}">Download CSV</a><button class="btn" type="button" onclick="print()">Print this month</button></div></section>
 {% endblock %}

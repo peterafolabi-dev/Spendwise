@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load static money %}
+{% block title %}Your {{ report.first|date:"F" }} | SpendWise{% endblock %}
+{% block tools %}{% endblock %}
+{% block page %}
+<main class="story" id="story" style="--c:#c9f06b" data-money="{{ report.spent|stringformat:'.0f' }}" data-month="{{ report.first|date:'F Y' }}" data-top="{{ top.name }}" data-share="{{ top.percent }}" data-kept="{{ report.kept_rate|default_if_none:'' }}">
+  <canvas aria-hidden="true"></canvas><div class="ticks" aria-hidden="true"></div>
+  <a class="ico leave" href="{% url 'reports' %}?month={{ report.first|date:'Y-m' }}" aria-label="Close the story"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+  {% if report.count %}
+  <section class="slide" data-c="#c9f06b" data-notes="1"><p class="k">{{ user.first_name|default:user.username }}, in {{ report.first|date:"F" }}{% if report.running %} so far{% endif %} you spent</p><p class="v n" data-count="{{ report.spent|stringformat:'.0f' }}">{{ report.spent|round_naira }}</p><p class="k">in {{ report.count }} payment{{ report.count|pluralize }}, about {{ report.per_day|round_naira }} a day.</p></section>
+  <section class="slide" data-c="#ffc93c" data-notes=".2"><p class="k">Most of it went on</p><p class="v long">{{ top.name }}</p><p class="k">{{ top.total|round_naira }}. That is {{ top.percent }}% of everything.</p></section>
+  <section class="slide" data-c="#ff9a4d" data-notes=".08"><p class="k">Your most expensive day was</p><p class="v long">{{ report.top_day|date:"l j" }}</p><p class="k">{{ report.top_day_total|round_naira }} left in one day.{% if report.quiet_days %} But on {{ report.quiet_days }} day{{ report.quiet_days|pluralize }} you spent nothing at all.{% endif %}</p></section>
+  {% if report.small_count > 4 %}<section class="slide" data-c="#ff6848" data-notes=".3"><p class="k">Small small things of ₦2,000 or less</p><p class="v n">{{ report.small_total|round_naira }}</p><p class="k">You did that {{ report.small_count }} times.</p></section>{% endif %}
+  {% if report.change is not None %}<section class="slide" data-c="{% if report.change > 0 %}#ff6848{% else %}#8fdc8a{% endif %}" data-notes=".12"><p class="k">Compared with {% if report.running %}the same days of {% endif %}{{ report.prev|date:"F" }}</p><p class="v">{% if report.change > 0 %}{{ report.change }}% more{% elif report.change < 0 %}{{ report.change|positive }}% less{% else %}No change{% endif %}</p><p class="k">{% if report.change > 0 %}Your money is moving faster.{% elif report.change < 0 %}You held on to more of it.{% else %}Exactly as steady as before.{% endif %}</p></section>{% endif %}
+  <section class="slide" data-c="{{ sapa.colour }}" data-notes=".6"><p class="k">{% if sapa.date %}If you carry on like this, sapa catches you on{% else %}And sapa?{% endif %}</p><p class="v long">{% if sapa.date %}{{ sapa.date|date:"j F" }}{% else %}Not close{% endif %}</p><p class="k">{% if sapa.date %}{{ sapa.days }} day{{ sapa.days|pluralize }} from today.{% else %}Not in the next two years.{% endif %}</p>
+    <div class="acts"><button class="btn fill" type="button" id="card" style="background:#12241a;color:#fffdf4;border-color:#12241a">Share a picture</button><button class="btn" type="button" id="again">Watch again</button></div><p class="k" style="font-size:1rem;font-weight:500">The picture shows percentages, never your amounts.</p></section>
+  <button class="tap b" type="button" aria-label="Back"></button><button class="tap f" type="button" aria-label="Next"></button>
+  {% else %}<section class="slide on"><p class="v long">No story yet</p><p class="k">There is no spending in {{ report.first|date:"F Y" }}.</p><div class="acts"><a class="btn" href="{% url 'dashboard' %}">Go home</a></div></section>{% endif %}
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/story.js' %}"></script>{% endblock %}
