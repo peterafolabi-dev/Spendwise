@@ -33,3 +33,5 @@ jobs:
         run: python manage.py check
       - name: Run tests
         run: python manage.py test --noinput
+      - name: Calculator maths
+        run: node --test static_tests/*.test.js

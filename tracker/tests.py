@@ -688,3 +688,21 @@ class DuplicateCategoryTests(TestCase):
         self.client.force_login(demo)
         tx = Transaction.objects.filter(user=demo).first()
         self.assertEqual(self.client.get(reverse('transaction_update', args=[tx.pk])).status_code, 200)
+
+
+class LandingPageTests(TestCase):
+    def test_landing_shows_the_calculator_and_links_to_signup(self):
+        response = self.client.get(reverse('landing'))
+        self.assertContains(response, 'When will sapa catch you?')
+        self.assertContains(response, reverse('signup'))
+        self.assertContains(response, 'js/sapa.js')
+
+    def test_public_pages_do_not_claim_privacy_the_app_does_not_have(self):
+        for name in ('landing', 'login', 'signup'):
+            page = self.client.get(reverse(name)).content.decode().lower()
+            for claim in ('client-encrypted', 'private on your device', 'bank-grade', 'offline-first'):
+                self.assertNotIn(claim, page, f'{name} says "{claim}"')
+
+    def test_signed_in_users_go_to_their_dashboard(self):
+        self.client.force_login(User.objects.create_user('landing-user', password='pw'))
+        self.assertRedirects(self.client.get(reverse('landing')), reverse('dashboard'))

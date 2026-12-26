@@ -144,19 +144,12 @@
     {% if not request.resolver_match.url_name == 'login' and not request.resolver_match.url_name == 'signup' %}
     <footer class="border-t border-slate-800/80 bg-slate-950/60 py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 w-full transition-colors mt-auto">
         <div class="flex items-center gap-2">
-            <span>&copy; {% now "Y" %} SpendWise. All financial data is client-encrypted.</span>
+            <span>&copy; {% now "Y" %} SpendWise. Your records are stored on our server under your account.</span>
         </div>
         <div class="flex flex-wrap items-center gap-4 sm:gap-6">
-            <div class="inline-flex items-center gap-2 text-slate-400">
-                <span class="relative flex h-2 w-2">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                <span class="text-slate-400 hover:text-emerald-400 transition-colors">Systems Operational</span>
-            </div>
             <a href="{% url 'profile' %}" class="hover:text-slate-300 transition-colors">Privacy & Security</a>
             <button type="button" onclick="openShortcutsModal()" class="hover:text-slate-300 transition-colors">Keyboard Shortcuts (?)</button>
-            <a href="{% url 'reports' %}" class="hover:text-slate-300 transition-colors">API & Docs</a>
+            <a href="{% url 'reports' %}" class="hover:text-slate-300 transition-colors">Reports</a>
         </div>
     </footer>
     {% endif %}
